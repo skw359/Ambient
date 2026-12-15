@@ -2,7 +2,7 @@
 
 - applies the EXIF orientation (Android's decoder would otherwise show some photos sideways),
 - converts HEIC/HEIF to JPEG,
-- downsizes so the image still covers a 4K-wide 16:9 frame at most (2560 px wide for 1080p TVs),
+- downsizes (never upscales) so the image still covers a 16:9 frame --width px wide (default 2560),
 - strips all metadata (including GPS location),
 - reports photos whose shape will be heavily cropped on a 16:9 screen.
 

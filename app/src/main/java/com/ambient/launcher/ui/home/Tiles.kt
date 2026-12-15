@@ -56,10 +56,10 @@ import com.ambient.launcher.ui.theme.AmbientColors
 import com.ambient.launcher.ui.theme.AmbientMotion
 import com.ambient.launcher.ui.theme.AmbientType
 
-/** Tiles are rendered once at this size (dp) and drawn scaled; covers dock and drawer sizes. */
+/** Square tiles are rendered once at this size (dp) and drawn scaled; covers menu and small-icon sizes. */
 private val TILE_RENDER_SIZE = 72.dp
 
-/** Wide tiles are rendered once, at the focused size of the largest use (the All apps grid). */
+/** Wide tiles are rendered once, 80 dp tall: above the largest size they are drawn at (a 56 dp tile scaled to about 67 dp while lifted). */
 private val WIDE_RENDER_HEIGHT = 80.dp
 
 /** How a focused tile is marked. */

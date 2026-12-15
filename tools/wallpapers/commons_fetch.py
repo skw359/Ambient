@@ -1,4 +1,4 @@
-"""Download chosen Commons candidates at 2560px.
+"""Download chosen Commons candidates at 3840px.
 
 Usage: python commons_fetch.py OUTDIR CANDIDATES_JSON:idx,idx ...
 Writes OUTDIR/<slug>.jpg and OUTDIR/meta.json (license/attribution).

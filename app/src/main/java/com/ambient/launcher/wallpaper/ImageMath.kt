@@ -7,8 +7,8 @@ import kotlin.math.min
 /** Small, allocation-light image helpers operating on packed ARGB int arrays. */
 object ImageMath {
     /**
-     * Approximate Gaussian blur: three box-blur passes in each direction. Intended for small
-     * (~240 x 135) backdrop bitmaps, where it takes a few milliseconds.
+     * Approximate Gaussian blur: [passes] box-blur passes in each direction (three by default).
+     * Intended for small (~240 x 135) backdrop bitmaps, where it takes a few milliseconds.
      */
     fun blur(pixels: IntArray, w: Int, h: Int, radius: Int, passes: Int = 3) {
         if (radius < 1) return

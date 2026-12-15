@@ -3,8 +3,8 @@
 The depth mask marks the *foreground* (mountains, trees, buildings) that should be drawn in
 front of the clock. Masks are computed with a skyline search (dynamic programming over a
 colour-gradient cost image), restricted to a per-image vertical band, then refined at full
-resolution and feathered. The same algorithm is ported to Kotlin
-(`wallpaper/SkylineMaskGenerator.kt`) for user-imported wallpapers.
+resolution and feathered. The app uses a simplified Kotlin port of this approach for
+user-imported wallpapers (`wallpaper/SkylineMaskGenerator.kt`, without the full-resolution refinement).
 
 Usage:
     python prepare_wallpapers.py SOURCE_DIR OUT_ASSETS_DIR [PREVIEW_DIR] [CLOCK_FONT]
@@ -22,7 +22,7 @@ from scipy import ndimage
 OUT_W, OUT_H = 1920, 1080
 WORK_W = 480
 
-# Clock box used for previews (fractions of the frame) - mirrors HomeLayout in the app.
+# Clock box used for previews (fractions of the frame) - mirrors ClockLayout in ui/home/DepthClock.kt.
 CLOCK_TOP, CLOCK_BOTTOM = 0.165, 0.46
 
 # id -> source file, crop centre (fx, fy), zoom (>=1), skyline band (top, bottom) as
@@ -193,7 +193,6 @@ def preview(img, mask, font_path, out_path):
         tx = (w - (bbox[2] - bbox[0])) / 2 - bbox[0]
         ty = CLOCK_TOP * h - bbox[1]
         d.text((tx, ty), text, font=font, fill=(255, 255, 255, 255))
-        # vertical alpha gradient
         grad = np.linspace(0, 1, h)[:, None]
         t = np.clip((grad - CLOCK_TOP) / (CLOCK_BOTTOM - CLOCK_TOP), 0, 1)
         alpha_scale = 0.95 - 0.65 * t

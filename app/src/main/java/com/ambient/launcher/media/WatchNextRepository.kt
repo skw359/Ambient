@@ -30,7 +30,7 @@ data class WatchNextItem(
     val id: Long,
     val packageName: String,
     val title: String,
-    /** "S3 E2", an episode title, or empty. */
+    /** "S3 E2", "Episode 2", an episode title, or empty. */
     val subtitle: String,
     /** 0..1 when the app reported position and duration. */
     val progress: Float?,

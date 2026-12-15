@@ -97,7 +97,7 @@ fun DepthClock(
                     val bright = current?.topLuma ?: 0.4f
                     val width = text.sumOf { (if (it == ':') colonCell else digitAdvance).toDouble() }.toFloat() +
                         tracking * (text.length - 1)
-                    // Wide faces (e.g. Montserrat) shrink to about half the screen, anchored at the top.
+                    // Wide faces (e.g. Montserrat) shrink to at most 76% of the clock box's width, scaled from the top centre.
                     val fit = (size.width * 0.76f / width).coerceAtMost(1f)
                     var x = (size.width - width) / 2f
                     // Bright, slightly translucent at the top; the sky shows through towards the base.

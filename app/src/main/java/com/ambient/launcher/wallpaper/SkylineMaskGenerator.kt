@@ -54,7 +54,7 @@ object SkylineMaskGenerator {
                 (textureAbove <= MAX_TEXTURE_RATIO * textureBelow + 0.004f || textureAbove <= MAX_SKY_TEXTURE)
     }
 
-    // Tuned on bundled scenes and personal photos (see DepthMaskTest and tools/README.md).
+    // Tuned on bundled scenes and personal photos (see DepthMaskTest).
     private const val MIN_CONFIDENCE = 0.45f
     private const val MAX_TEXTURE_RATIO = 0.6f
     private const val MAX_SKY_TEXTURE = 0.032f

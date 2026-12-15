@@ -78,7 +78,6 @@ object DockLayout {
         return h * (appCount * (WIDE_TILE_ASPECT + SPACING) + 1 + 2 * SPACING)
     }
 
-    /** Height of the glass panel for [appCount] apps. */
     fun panelHeight(appCount: Int) = tileHeight(appCount) * (1 + 2 * SPACING)
 
     // ---- Lifted (apps grid) layout: the dock row moves to the top and the other apps line up
