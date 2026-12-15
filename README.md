@@ -1,11 +1,6 @@
 # Ambient
 
-A calm, fast home screen for Android TV / Google TV: full-screen landscape photography, a large
-clock that sits *behind* the mountains, a floating glass dock of your apps, and nothing else.
-No ads, no recommendations, no accounts, no analytics.
-
-Built and tested on a **Chromecast with Google TV 4K** (Android 12, build STTL.241013.003,
-Amlogic S905D3, 2 GB RAM, 1080p60). Runs on Android TV 8.0 (API 26) and later.
+An Android TV Launcher aimed for performance and stability.
 
 ![Home screen](docs/images/home.png)
 
@@ -88,7 +83,7 @@ the Home key and never reads screen content:
 
 ## Privacy
 
-Ambient has no analytics, ads, crash reporting or accounts. Its only network traffic is the
+Ambient does not have analytics, ads, crash reporting or accounts. Its only network traffic is the
 optional weather lookup (the chosen coordinates, at most every 30 minutes while the home screen is
 visible) and, if apps publish Watch Next artwork by URL, those images. Settings stay on the device
 and are excluded from cloud backup and device transfer.
