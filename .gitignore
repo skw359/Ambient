@@ -1,0 +1,18 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+out/
+captures/
+
+# Personal source photos (imported to the TV via scripts/import-wallpapers.ps1)
+wallpapers/*
+!wallpapers/.gitkeep
+
+__pycache__/
+*.pyc
+
+# Local design references (third-party logos)
+references/

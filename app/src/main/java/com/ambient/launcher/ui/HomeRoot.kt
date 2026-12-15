@@ -1,0 +1,617 @@
+package com.ambient.launcher.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.currentStateAsState
+import com.ambient.launcher.ui.home.HomeMotion
+import com.ambient.launcher.ui.home.ScreensaverLayout
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.ambient.launcher.apps.AppEntry
+import com.ambient.launcher.data.Appearance
+import com.ambient.launcher.data.LauncherState
+import com.ambient.launcher.data.WeatherLocation
+import com.ambient.launcher.data.resolve
+import com.ambient.launcher.ui.components.Backdrop
+import com.ambient.launcher.ui.home.ClockLayout
+import com.ambient.launcher.ui.home.DateWeatherLine
+import com.ambient.launcher.ui.home.DepthClock
+import com.ambient.launcher.data.DockOps
+import com.ambient.launcher.ui.home.AppsGrid
+import com.ambient.launcher.ui.home.LiftTimeline
+import com.ambient.launcher.ui.home.Dock
+import com.ambient.launcher.ui.home.DockFocus
+import com.ambient.launcher.ui.home.SCALE_ROOM
+import com.ambient.launcher.ui.home.DockLayout
+import com.ambient.launcher.ui.home.KeepWatchingRow
+import com.ambient.launcher.ui.home.TimeText
+import com.ambient.launcher.ui.home.WallpaperLayer
+import com.ambient.launcher.ui.home.rememberMinuteClock
+import com.ambient.launcher.ui.home.windowRect
+import com.ambient.launcher.ui.overlay.AppMenu
+import com.ambient.launcher.ui.overlay.MenuOption
+import com.ambient.launcher.ui.overlay.SettingsScreen
+import com.ambient.launcher.ui.theme.AmbientMotion
+import com.ambient.launcher.ui.theme.AmbientType
+import com.ambient.launcher.weather.WeatherSnapshot
+import kotlinx.coroutines.android.awaitFrame
+import kotlinx.coroutines.delay
+
+private const val ANDROID_TV_SETTINGS = "com.android.tv.settings"
+
+/** Closing the apps grid: one quick motion back to the home screen. */
+private const val LOWER_MS = 320
+
+/** How much larger the dock and date start when coming back from an app (they scale down to 1). */
+private const val RETURN_SCALE = 0.1f
+
+private enum class Overlay { NONE, SETTINGS }
+private enum class MenuSource { DOCK, DRAWER }
+
+@Composable
+fun HomeRoot() {
+    val graph = LocalGraph.current
+    val stateOrNull by graph.store.state.collectAsStateWithLifecycle()
+    val wallpaper by graph.wallpapers.current.collectAsStateWithLifecycle()
+    val backdrop = remember { Backdrop() }
+    val reveal = remember { Animatable(0f) }
+
+    // Wallpaper changes crossfade in the draw phase; the first one fades the whole home in.
+    LaunchedEffect(wallpaper) {
+        val next = wallpaper ?: return@LaunchedEffect
+        val shown = backdrop.current
+        if (shown == null) {
+            backdrop.current = next
+            reveal.animateTo(1f, tween(420))
+        } else if (shown !== next) {
+            backdrop.previous = shown
+            backdrop.current = next
+            backdrop.progress = 0f
+            animate(0f, 1f, animationSpec = tween(AmbientMotion.WALLPAPER_MS)) { v, _ -> backdrop.progress = v }
+            backdrop.previous = null
+        }
+    }
+
+    // Weather refreshes only while the home screen is visible (cached for 30 minutes).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                graph.weather.refresh()
+                delay(10 * 60_000L)
+            }
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind { if (reveal.value < 1f) drawRect(Color.Black) }
+            .graphicsLayer { alpha = reveal.value },
+    ) {
+        val state = stateOrNull ?: return@Box
+        Home(state, backdrop)
+    }
+}
+
+@Composable
+private fun Home(state: LauncherState, backdrop: Backdrop) {
+    val graph = LocalGraph.current
+    val actions = LocalActions.current
+    val context = LocalContext.current
+    val apps by graph.apps.apps.collectAsStateWithLifecycle()
+    val weather by graph.weather.weather.collectAsStateWithLifecycle()
+    val watchItems by graph.watchNext.items.collectAsStateWithLifecycle()
+    val prefs = state.prefs
+    val appearance = prefs.appearance
+    val allApps = apps.orEmpty()
+    val appsByKey = remember(allApps) { allApps.associateBy { it.key } }
+    val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
+    val dockApps = remember(prefs.dock, prefs.hidden, appsByKey) {
+        prefs.dock.take(DockOps.MAX_DOCK_SIZE).mapNotNull { appsByKey[it] }.filter { it.key !in prefs.hidden }
+    }
+
+    SideEffect {
+        backdrop.style = appearance.glass
+        AmbientType.use(appearance.font)
+    }
+
+    var overlay by remember { mutableStateOf(Overlay.NONE) }
+    var menu by remember { mutableStateOf<Pair<AppEntry, MenuSource>?>(null) }
+    var movingKey by remember { mutableStateOf<String?>(null) }
+    val firstFocus = remember { FocusRequester() }
+    val dockFocus = remember { DockFocus() }
+
+    // ---- Apps grid -----------------------------------------------------------------------------
+    // Down on the dock lifts it to the top of the screen, where it becomes the first row of a grid
+    // with every other app laid out below it, row after row; the clock and Keep Watching fade away
+    // meanwhile. One animated value (lift: linear time 0 resting .. 1 lifted) drives all of it in
+    // the layout/draw phases; LiftTimeline turns it into each part's eased progress.
+    var appsOpen by remember { mutableStateOf(false) }
+    var gridStartColumn by remember { mutableIntStateOf(0) }
+    val lift = remember { Animatable(0f) }
+    val showGrid by remember { derivedStateOf { appsOpen || lift.value > 0f } }
+    val gridApps = remember(allApps, dockApps, prefs.hidden) {
+        val inDock = dockApps.mapTo(HashSet()) { it.key }
+        // Android TV's own Settings app is left out: the dock's Settings tile covers it
+        // (Settings › Android settings), and a second gear tile would be confusing.
+        allApps.filter { it.key !in inDock && it.key !in prefs.hidden && it.packageName != ANDROID_TV_SETTINGS }
+    }
+    val timeline = remember(gridApps.size) {
+        LiftTimeline((gridApps.size + DockLayout.COLUMNS - 1) / DockLayout.COLUMNS)
+    }
+    // Opening and closing move differently: opening is staggered (dock, then title, then each row
+    // in turn; lift is linear time and LiftTimeline eases each part), closing is one quick motion
+    // with everything together (lift itself is eased and drives every part directly).
+    var lowering by remember { mutableStateOf(false) }
+    LaunchedEffect(appsOpen) {
+        if (appsOpen) {
+            lowering = false
+            val ms = (timeline.totalMs * (1f - lift.value)).roundToInt()
+            lift.animateTo(1f, tween(ms, easing = LinearEasing))
+        } else {
+            lowering = true
+            lift.animateTo(0f, tween(LOWER_MS, easing = AmbientMotion.focusEasing))
+        }
+    }
+    /** The dock row's own (eased) lift progress. */
+    fun dockLift() = if (lowering) lift.value else timeline.dock(lift.value)
+    /** Title and grid rows while closing: they fade and sink together, a little ahead of the dock. */
+    fun loweringProgress() = ((lift.value - 0.3f) / 0.7f).coerceIn(0f, 1f)
+    fun openApps(column: Int) {
+        gridStartColumn = column.coerceIn(0, DockLayout.COLUMNS - 1)
+        appsOpen = true
+    }
+    fun closeApps() {
+        if (!appsOpen) return
+        dockFocus.restore() // out of the grid first, so focus isn't lost when it goes away
+        appsOpen = false
+    }
+    /** Fades the clock, date and Keep Watching out over the first part of the lift. */
+    fun homeFade() = 1f - (dockLift() * 1.6f).coerceAtMost(1f)
+
+    val now = rememberMinuteClock()
+    LaunchedEffect(now.value) { graph.wallpapers.tick(now.value) }
+
+    // Initial focus on the first dock app. The dock can briefly hold only Settings/All apps while
+    // the app list loads, so focus is placed again once the first app appears.
+    val firstDockKey = dockApps.firstOrNull()?.key
+    var initialFocusDone by remember { mutableStateOf(false) }
+    LaunchedEffect(firstDockKey != null) {
+        if (initialFocusDone) return@LaunchedEffect
+        awaitFrame()
+        runCatching { firstFocus.requestFocus() }
+        if (firstDockKey != null) initialFocusDone = true
+    }
+    // ---- Screensaver -------------------------------------------------------------------------
+    // After the configured idle time on the home screen (nothing open on top), the dock fades away
+    // and the clock + date line glide to the centre. Any key wakes it; that first key only wakes.
+    val motion = remember { HomeMotion() }
+    var idle by remember { mutableStateOf(false) }
+    var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var swallowKey by remember { mutableIntStateOf(-1) }
+    var awakeCapReached by remember { mutableStateOf(false) }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val timeoutMin = appearance.screensaverMinutes
+    val canIdle = timeoutMin > 0 && resumed && overlay == Overlay.NONE && menu == null && movingKey == null
+
+    fun wake() {
+        lastInput = System.currentTimeMillis()
+        idle = false
+        awakeCapReached = false
+    }
+
+    LaunchedEffect(lastInput, canIdle, timeoutMin) {
+        if (!canIdle) return@LaunchedEffect
+        val wait = timeoutMin * 60_000L - (System.currentTimeMillis() - lastInput)
+        if (wait > 0) delay(wait)
+        idle = true
+    }
+    // The screensaver starts from the resting home screen.
+    LaunchedEffect(idle) { if (idle) closeApps() }
+    // Leaving the home screen (an app opens) always ends the screensaver; returning starts the timer over.
+    LaunchedEffect(resumed) {
+        if (!resumed) {
+            idle = false
+            motion.progress = 0f
+        } else {
+            lastInput = System.currentTimeMillis()
+        }
+    }
+    // Into the screensaver slowly and calmly; back out quickly so the home screen is usable at once.
+    LaunchedEffect(idle) {
+        animate(
+            motion.progress, if (idle) 1f else 0f,
+            animationSpec = tween(if (idle) 1600 else 650, easing = FastOutSlowInEasing),
+        ) { v, _ -> motion.progress = v }
+    }
+    // Optional fade to black: the scenery dims slowly once the screensaver is up; waking restores it fast.
+    val fadeToBlack = appearance.screensaverFadeToBlack
+    LaunchedEffect(idle, fadeToBlack) {
+        val target = if (idle && fadeToBlack) 1f else 0f
+        if (target > 0f) delay(900) // let the clock settle in the centre first
+        animate(
+            motion.dim, target,
+            animationSpec = tween(if (target > 0f) ScreensaverLayout.DIM_FADE_MS else 450, easing = FastOutSlowInEasing),
+        ) { v, _ -> motion.dim = v }
+    }
+    // Burn-in protection: drift a few dp to a new spot every minute while the screensaver shows.
+    LaunchedEffect(idle, now.value) {
+        if (!idle) return@LaunchedEffect
+        val (tx, ty) = ScreensaverLayout.drift(now.value / 60_000L)
+        val sx = motion.driftX
+        val sy = motion.driftY
+        animate(0f, 1f, animationSpec = tween(6000, easing = FastOutSlowInEasing)) { t, _ ->
+            motion.driftX = sx + (tx - sx) * t
+            motion.driftY = sy + (ty - sy) * t
+        }
+    }
+    // Ambient's screensaver replaces the system one while it can run, for at most a few hours, after
+    // which the TV's own screensaver / sleep settings take over again.
+    LaunchedEffect(idle) {
+        if (idle) {
+            delay(ScreensaverLayout.MAX_AWAKE_MS)
+            awakeCapReached = true
+        }
+    }
+    val view = LocalView.current
+    val keepAwake = canIdle && !awakeCapReached
+    DisposableEffect(view, keepAwake) {
+        view.keepScreenOn = keepAwake
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // Home pressed while already home: close everything and return to the first dock tile.
+    LaunchedEffect(Unit) {
+        graph.homePresses.collect {
+            wake()
+            overlay = Overlay.NONE
+            menu = null
+            movingKey = null
+            runCatching { firstFocus.requestFocus() }
+            appsOpen = false
+            lift.snapTo(0f)
+        }
+    }
+
+    // A short fade of the interface when coming back from an app (the wallpaper stays put).
+    val chrome = remember { Animatable(1f) }
+    // Centre (window px) of the tile the last app was opened from; the return scales down onto it.
+    val launchCenter = remember { floatArrayOf(-1f, -1f) }
+    fun noteLaunch(r: android.graphics.Rect?) {
+        if (r == null || r.isEmpty) { launchCenter[0] = -1f; return }
+        launchCenter[0] = r.exactCenterX()
+        launchCenter[1] = r.exactCenterY()
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var pausedAt by remember { mutableStateOf(0L) }
+    var resumeTick by remember { mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> pausedAt = System.currentTimeMillis()
+                Lifecycle.Event.ON_START -> if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 1500) resumeTick++
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(resumeTick) {
+        if (resumeTick > 0) {
+            chrome.snapTo(0f)
+            chrome.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+        }
+    }
+
+    BackHandler(enabled = movingKey != null) { movingKey = null }
+    // Back on the home screen itself does nothing (there is nowhere to go back to).
+    BackHandler(enabled = movingKey == null) { }
+    BackHandler(enabled = appsOpen && movingKey == null) { closeApps() }
+
+    // If the focused tile disappears (e.g. an app moved into or out of the dock from its menu),
+    // put focus back on the dock.
+    val homeHasFocus = remember { BooleanArray(1) }
+    LaunchedEffect(menu == null) {
+        if (menu != null) return@LaunchedEffect
+        awaitFrame()
+        awaitFrame()
+        if (!homeHasFocus[0]) dockFocus.restore()
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onFocusChanged { homeHasFocus[0] = it.hasFocus }
+            .onPreviewKeyEvent { e ->
+                val code = e.nativeKeyEvent.keyCode
+                lastInput = System.currentTimeMillis()
+                when {
+                    // Finish swallowing the key that woke the screen (its repeats and key-up).
+                    code == swallowKey -> {
+                        if (e.type == KeyEventType.KeyUp) swallowKey = -1
+                        true
+                    }
+                    idle && e.type == KeyEventType.KeyDown -> {
+                        wake()
+                        swallowKey = code
+                        true
+                    }
+                    else -> false
+                }
+            },
+    ) {
+        WallpaperLayer(backdrop, Modifier.fillMaxSize())
+        // Black veil for "Fade to black"; drawn only while dimming.
+        Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                val d = motion.dim
+                if (d > 0f) drawRect(Color.Black, alpha = d)
+            },
+        )
+        // Behind the apps grid the wallpaper softens: its blurred copy and a scrim fade in.
+        Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                val o = dockLift()
+                if (o <= 0f) return@drawBehind
+                backdrop.current?.backdrop?.let {
+                    drawImage(
+                        it,
+                        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                        alpha = o,
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+                drawRect(Color(0xFF080810), alpha = 0.4f * o)
+            },
+        )
+
+        val system24 = TimeText.system24h(context)
+        val clockText = remember(appearance.clockFormat, system24) {
+            derivedStateOf { TimeText.clock(now.value, appearance.clockFormat, system24) }
+        }
+        DepthClock(
+            time = clockText,
+            backdrop = backdrop,
+            depthEnabled = prefs.wallpaper.depthEffect,
+            font = appearance.font,
+            motion = motion,
+            modifier = Modifier
+                .offset(ClockLayout.BOX_LEFT.dp, ClockLayout.BOX_TOP.dp)
+                .size(ClockLayout.BOX_WIDTH.dp, ClockLayout.BOX_HEIGHT.dp)
+                .graphicsLayer { alpha = homeFade() },
+        )
+
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val c = chrome.value
+                alpha = c
+                // Settles down from slightly enlarged, centred on the tile the app was opened from.
+                val k = 1f + RETURN_SCALE * (1f - c)
+                scaleX = k
+                scaleY = k
+                transformOrigin = if (launchCenter[0] < 0f) TransformOrigin.Center
+                else TransformOrigin(launchCenter[0] / size.width, launchCenter[1] / size.height)
+            },
+        ) {
+            DateLine(
+                now = now,
+                appearance = appearance,
+                location = state.location,
+                weather = weather,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 51.dp)
+                    .graphicsLayer {
+                        val p = motion.progress
+                        alpha = motion.textAlpha * homeFade()
+                        translationX = p * motion.driftX.dp.toPx()
+                        translationY = p * (ScreensaverLayout.CENTER_SHIFT + motion.driftY).dp.toPx()
+                    },
+            )
+
+            // Keep Watching sits above the dock; a wrapped (taller) dock pushes it up, and if it
+            // would run into the clock it is left out.
+            val dockTop = 540.dp - 1.dp - DockLayout.captionHeight - DockLayout.panelHeight(dockApps.size)
+            // Anchored by its bottom edge (cards end at 417 dp with a one-row dock); the row with its
+            // heading is about 100 dp tall and must stay below the clock (which ends at 246 dp).
+            val watchBottom = minOf(417.dp, dockTop - 16.dp)
+            if (appearance.showKeepWatching && watchItems.isNotEmpty() && watchBottom - 100.dp >= 256.dp) {
+                KeepWatchingRow(
+                    items = watchItems,
+                    appsByPackage = appsByPackage,
+                    backdrop = backdrop,
+                    onOpen = { item -> noteLaunch(null); actions.resume(item) },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 42.dp, bottom = 540.dp - watchBottom)
+                        .graphicsLayer {
+                            alpha = (1f - motion.progress) * homeFade()
+                            translationY = motion.progress * ScreensaverLayout.DOCK_SINK.dp.toPx()
+                        },
+                )
+            }
+
+            Dock(
+                apps = dockApps,
+                backdrop = backdrop,
+                firstFocus = firstFocus,
+                movingKey = movingKey,
+                onMove = actions::moveInDock,
+                onMoveDone = { movingKey = null },
+                onLaunch = { app, coords ->
+                    val r = coords?.windowRect()
+                    noteLaunch(r)
+                    actions.launch(app, r)
+                },
+                onMenu = { menu = it to MenuSource.DOCK },
+                onSettings = { overlay = Overlay.SETTINGS },
+                onAllApps = { openApps(dockFocus.lastIndex) },
+                onCollapse = { closeApps() },
+                expanded = appsOpen,
+                lift = { dockLift() },
+                focus = dockFocus,
+                showLabels = appearance.showAppNames,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = DockLayout.bottomMargin)
+                    // Lifting moves the dock's real position (not just its picture), so focus
+                    // search between it and the grid below works on what is on screen.
+                    .offset {
+                        val l = dockLift()
+                        IntOffset(
+                            (DockLayout.liftX(dockApps.size).toPx() * l).roundToInt(),
+                            (DockLayout.liftY(dockApps.size).toPx() * l).roundToInt(),
+                        )
+                    }
+                    .graphicsLayer {
+                        alpha = 1f - motion.progress
+                        translationY = motion.progress * ScreensaverLayout.DOCK_SINK.dp.toPx()
+                    },
+            )
+
+            if (showGrid) {
+                // Title in line with the grid's left edge; it fades in with the rows.
+                BasicText(
+                    "All Apps",
+                    style = AmbientType.screenTitle,
+                    modifier = Modifier
+                        .padding(start = DockLayout.gridLeft, top = DockLayout.titleTop)
+                        .graphicsLayer {
+                            if (lowering) {
+                                alpha = loweringProgress()
+                                translationY = (1f - lift.value) * 24.dp.toPx()
+                            } else {
+                                val p = timeline.title(lift.value)
+                                alpha = p
+                                translationY = (1f - p) * 24.dp.toPx()
+                            }
+                        },
+                )
+                AppsGrid(
+                    apps = gridApps,
+                    startColumn = gridStartColumn,
+                    showLabels = appearance.showAppNames,
+                    rowMotion = { r ->
+                        if (lowering) {
+                            alpha = loweringProgress()
+                            translationY = (1f - lift.value) * 48.dp.toPx()
+                        } else {
+                            // Each row slides up into place (and fades in) on its own beat.
+                            val p = timeline.row(lift.value, r)
+                            alpha = (p * 1.5f).coerceAtMost(1f)
+                            translationY = (1f - p) * 64.dp.toPx()
+                        }
+                    },
+                    onLaunch = { app, coords ->
+                        val r = coords?.windowRect()
+                        noteLaunch(r)
+                        actions.launch(app, r)
+                    },
+                    onMenu = { menu = it to MenuSource.DRAWER },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = DockLayout.gridLeft, top = DockLayout.gridTop - SCALE_ROOM),
+                )
+            }
+        }
+
+    }
+
+    when (overlay) {
+        Overlay.SETTINGS -> SettingsScreen(
+            state = state,
+            apps = allApps,
+            backdrop = backdrop,
+            onOpenAllApps = {
+                overlay = Overlay.NONE
+                openApps(0)
+            },
+            onStartScreensaver = {
+                overlay = Overlay.NONE
+                idle = true
+            },
+            onDismiss = { overlay = Overlay.NONE },
+        )
+        Overlay.NONE -> Unit
+    }
+
+    menu?.let { (app, source) ->
+        val inDock = app.key in prefs.dock
+        val options = buildList {
+            if (source == MenuSource.DOCK) add(MenuOption("Move") { movingKey = app.key })
+            if (inDock) add(MenuOption("Remove from dock") { actions.removeFromDock(app.key) })
+            else {
+                // A full dock swaps the new app in for its last one; say which, so it's no surprise.
+                val displaced = DockOps.displacedBy(prefs.dock, app.key)?.let { appsByKey[it]?.label }
+                val title = if (displaced != null) "Add to dock (replaces $displaced)" else "Add to dock"
+                add(MenuOption(title) { actions.addToDock(app.key) })
+            }
+            add(MenuOption("Hide app") { actions.hide(app.key) })
+            add(MenuOption("App info") { actions.appInfo(app) })
+        }
+        AppMenu(app, options, backdrop, onDismiss = { menu = null })
+    }
+}
+
+@Composable
+private fun DateLine(
+    now: State<Long>,
+    appearance: Appearance,
+    location: WeatherLocation?,
+    weather: WeatherSnapshot?,
+    modifier: Modifier,
+) {
+    val showWeather = appearance.showWeather && weather != null && location != null
+    DateWeatherLine(
+        date = TimeText.date(now.value, appearance.dateStyle),
+        weather = if (showWeather) weather else null,
+        temperature = if (showWeather) weather?.temperature(appearance.temperatureUnit.resolve()) else null,
+        modifier = modifier,
+    )
+}

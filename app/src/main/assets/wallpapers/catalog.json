@@ -1,0 +1,121 @@
+{
+ "version": 1,
+ "wallpapers": [
+  {
+   "id": "kirkjufell-day",
+   "title": "Kirkjufell",
+   "location": "Snæfellsnes, Iceland",
+   "timeOfDay": [
+    "day"
+   ],
+   "image": "kirkjufell-day.jpg",
+   "mask": "kirkjufell-day_mask.png",
+   "credit": "Ivars Krutainis krutainis",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Kirkjufell_mountain_(Unsplash).jpg"
+  },
+  {
+   "id": "kirkjufell-dusk",
+   "title": "Kirkjufell at dusk",
+   "location": "Snæfellsnes, Iceland",
+   "timeOfDay": [
+    "dusk"
+   ],
+   "image": "kirkjufell-dusk.jpg",
+   "mask": "kirkjufell-dusk_mask.png",
+   "credit": "Jon Gretarsson",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Kirkjufell_-_panoramio_(2).jpg"
+  },
+  {
+   "id": "kirkjufell-blue",
+   "title": "Kirkjufell, blue hour",
+   "location": "Snæfellsnes, Iceland",
+   "timeOfDay": [
+    "night",
+    "dawn"
+   ],
+   "image": "kirkjufell-blue.jpg",
+   "mask": "kirkjufell-blue_mask.png",
+   "credit": "sergejf",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Kirkjufell_reflection_(16443750216).jpg"
+  },
+  {
+   "id": "teide",
+   "title": "Teide",
+   "location": "Tenerife, Spain",
+   "timeOfDay": [
+    "day"
+   ],
+   "image": "teide.jpg",
+   "mask": "teide_mask.png",
+   "credit": "Thomas Wolf, www.foto-tw.de",
+   "license": "CC BY-SA 3.0 de",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Teide_von_Nordosten_(Zuschnitt_1).jpg"
+  },
+  {
+   "id": "cap-de-long",
+   "title": "Lac de Cap de Long",
+   "location": "Pyrenees, France",
+   "timeOfDay": [
+    "day"
+   ],
+   "image": "cap-de-long.jpg",
+   "mask": "cap-de-long_mask.png",
+   "credit": "Tournasol7",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lac_de_Cap-de-Long_(22).jpg"
+  },
+  {
+   "id": "jokulsarlon",
+   "title": "Jökulsárlón",
+   "location": "Iceland",
+   "timeOfDay": [
+    "dusk",
+    "dawn"
+   ],
+   "image": "jokulsarlon.jpg",
+   "mask": "jokulsarlon_mask.png",
+   "credit": "Kenny Muir",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Jokulsarlon_lake,_Iceland.jpg"
+  },
+  {
+   "id": "mayon",
+   "title": "Mayon at first light",
+   "location": "Albay, Philippines",
+   "timeOfDay": [
+    "dawn",
+    "dusk"
+   ],
+   "image": "mayon.jpg",
+   "mask": null,
+   "credit": "Seanaleta",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:The_Majesty.jpg"
+  },
+  {
+   "id": "schenna-dusk",
+   "title": "Evening over Schenna",
+   "location": "South Tyrol, Italy",
+   "timeOfDay": [
+    "night",
+    "dusk"
+   ],
+   "image": "schenna-dusk.jpg",
+   "mask": "schenna-dusk_mask.png",
+   "credit": "Dietmar Rabich",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Schenna_(IT),_Abendd%C3%A4mmerung_--_2026_--_4135.jpg"
+  }
+ ]
+}
