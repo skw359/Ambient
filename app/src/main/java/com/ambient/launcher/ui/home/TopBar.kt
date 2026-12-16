@@ -1,5 +1,6 @@
 package com.ambient.launcher.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -22,14 +23,20 @@ fun DateWeatherLine(
     weather: WeatherSnapshot?,
     temperature: String?,
     modifier: Modifier = Modifier,
+    /** False folds the weather away (the song takes its place); it animates both ways. */
+    weatherVisible: Boolean = true,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         BasicText(date, style = AmbientType.dateEmphasis)
         if (weather != null && temperature != null) {
-            Separator()
-            WeatherIcon(weather.kind, weather.isDay, Modifier.size(17.dp), AmbientColors.textSecondary)
-            Spacer(Modifier.width(6.dp))
-            BasicText(temperature, style = AmbientType.dateRegular)
+            AnimatedVisibility(weatherVisible) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Separator()
+                    WeatherIcon(weather.kind, weather.isDay, Modifier.size(17.dp), AmbientColors.textSecondary)
+                    Spacer(Modifier.width(6.dp))
+                    BasicText(temperature, style = AmbientType.dateRegular)
+                }
+            }
         }
     }
 }

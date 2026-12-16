@@ -456,9 +456,9 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
             // Anchored by its bottom edge (cards end at 417 dp with a one-row dock); the row with its
             // heading is about 100 dp tall and must stay below the clock (which ends at 246 dp).
             val watchBottom = minOf(417.dp, dockTop - 16.dp)
-            // Date, weather and (while Spotify has something) the song, centred as one line. In the
-            // screensaver the song moves under the clock, so here it fades out and the line shifts by
-            // half its width to leave the date and weather centred.
+            // One centred line: the date and weather, or the date and the song while Spotify has
+            // something. In the screensaver the song moves under the clock, so here it fades out, the
+            // weather comes back and the line shifts by half the song's width to stay centred.
             var songWidth by remember { mutableIntStateOf(0) }
             val showWatching = appearance.showKeepWatching && watchItems.isNotEmpty() && watchBottom - 100.dp >= 256.dp
             Row(
@@ -475,7 +475,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DateLine(now = now, appearance = appearance, location = state.location, weather = weather, modifier = Modifier)
+                DateLine(now = now, appearance = appearance, location = state.location, weather = weather, weatherVisible = nowPlaying == null || idle, modifier = Modifier)
                 if (nowPlaying != null) {
                     Row(
                         Modifier
@@ -662,6 +662,7 @@ private fun DateLine(
     appearance: Appearance,
     location: WeatherLocation?,
     weather: WeatherSnapshot?,
+    weatherVisible: Boolean,
     modifier: Modifier,
 ) {
     val showWeather = appearance.showWeather && weather != null && location != null
@@ -670,5 +671,6 @@ private fun DateLine(
         weather = if (showWeather) weather else null,
         temperature = if (showWeather) weather?.temperature(appearance.temperatureUnit.resolve()) else null,
         modifier = modifier,
+        weatherVisible = weatherVisible,
     )
 }
