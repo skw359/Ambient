@@ -9,8 +9,8 @@ An Android TV launcher built for performance and stability.
 - **Depth clock.** The time sits between the wallpaper and its foreground, such as a mountain or a skyline. Bundled wallpapers come with hand-checked masks, and your own photos get one automatically when they have a clear skyline.
 - **Dock.** Shows your installed TV apps as brand tiles. Hold **select** (or press **Menu**) on an app to move, remove, hide it or open its App info. New apps are added automatically.
 - **All apps.** The `•••` tile lists every launchable app, most recently opened first.
-- **Wallpapers.** Fourteen bundled, licensed landscapes (see [ATTRIBUTION.md](ATTRIBUTION.md)), your own photos, collections, automatic rotation and optional time-of-day matching.
-- **Date and weather.** Weather comes from [Open-Meteo](https://open-meteo.com), which needs no key or account. Offline, only the date appears.
+- **Wallpapers.** Fourteen bundled, licensed landscapes (see [ATTRIBUTION.md](ATTRIBUTION.md)), your own photos, collections, automatic rotation and optional time-of-day matching. You can also add your own.
+- **Date and weather.** Weather comes from [Open-Meteo](https://open-meteo.com).
 - **Keep watching.** Shows Watch Next entries that apps publish to Android TV, with progress and resume. See [the limitations](docs/PLATFORM-LIMITATIONS.md#keep-watching).
 - **Now playing.** Shows the current Spotify track and cover art. Select opens Spotify, and holding select plays or pauses. It needs notification access, which you can grant in *Settings → Now playing*.
 - **Screensaver.** After a set idle time (five minutes by default), the dock fades away and the clock moves to the centre, drifting slightly each minute to protect the screen. While it is enabled, it replaces Google TV's screensaver on the home screen for up to four hours.
