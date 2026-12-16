@@ -17,6 +17,12 @@ the same credits.
 | Jökulsárlón (Iceland) | Kenny Muir | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Commons](https://commons.wikimedia.org/wiki/File:Jokulsarlon_lake,_Iceland.jpg) |
 | Mayon at first light (Albay, Philippines) | Seanaleta | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:The_Majesty.jpg) |
 | Evening over Schenna (South Tyrol, Italy) | Dietmar Rabich | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Schenna_(IT),_Abendd%C3%A4mmerung_--_2026_--_4135.jpg) |
+| Matterhorn at sunset (Zermatt, Switzerland) | Sam Ferrara samferrara | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [Commons](https://commons.wikimedia.org/wiki/File:Matterhorn_sunset_2016_(Unsplash).jpg) |
+| Stellisee in twilight (Zermatt, Switzerland) | Michael Kuhn | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Matterhorn_and_Stellisee_in_Twilight.jpg) |
+| Mount Fuji at sunset (Lake Kawaguchi, Japan) | Romain Guy from San Francisco, USA | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [Commons](https://commons.wikimedia.org/wiki/File:Mount_Fuji_at_sunset,_March_2025.jpg) |
+| Hoverla after sunset (Carpathians, Ukraine) | Khoroshkov | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:%D0%93%D0%BE%D1%80%D0%B0_%D0%93%D0%BE%D0%B2%D0%B5%D1%80%D0%BB%D0%B0_%D0%BF%D1%96%D1%81%D0%BB%D1%8F_%D0%B7%D0%B0%D1%85%D0%BE%D0%B4%D1%83_%D1%81%D0%BE%D0%BD%D1%86%D1%8F.jpg) |
+| Everest at sunset (Khumbu, Nepal) | Nir B. Gurung | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Sunset_view_of_Everest.jpg) |
+| Sunset in Vang Vieng (Laos) | Basile Morin | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Wooden_walkway_leading_to_a_hut_with_straw_roof_at_sunset_with_colorful_sky_in_Vang_Vieng_Laos.jpg) |
 
 Images under CC BY-SA remain under CC BY-SA, including the cropped and masked versions shipped
 in `app/src/main/assets/wallpapers/`.

@@ -116,6 +116,94 @@
    "license": "CC BY-SA 4.0",
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
    "source": "https://commons.wikimedia.org/wiki/File:Schenna_(IT),_Abendd%C3%A4mmerung_--_2026_--_4135.jpg"
+  },
+  {
+   "id": "matterhorn-sunset",
+   "title": "Matterhorn at sunset",
+   "location": "Zermatt, Switzerland",
+   "timeOfDay": [
+    "dusk"
+   ],
+   "image": "matterhorn-sunset.jpg",
+   "mask": "matterhorn-sunset_mask.png",
+   "credit": "Sam Ferrara samferrara",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Matterhorn_sunset_2016_(Unsplash).jpg"
+  },
+  {
+   "id": "matterhorn-twilight",
+   "title": "Stellisee in twilight",
+   "location": "Zermatt, Switzerland",
+   "timeOfDay": [
+    "dusk",
+    "night"
+   ],
+   "image": "matterhorn-twilight.jpg",
+   "mask": "matterhorn-twilight_mask.png",
+   "credit": "Michael Kuhn",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Matterhorn_and_Stellisee_in_Twilight.jpg"
+  },
+  {
+   "id": "fuji-sunset",
+   "title": "Mount Fuji at sunset",
+   "location": "Lake Kawaguchi, Japan",
+   "timeOfDay": [
+    "dusk",
+    "dawn"
+   ],
+   "image": "fuji-sunset.jpg",
+   "mask": "fuji-sunset_mask.png",
+   "credit": "Romain Guy from San Francisco, USA",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Mount_Fuji_at_sunset,_March_2025.jpg"
+  },
+  {
+   "id": "hoverla-dusk",
+   "title": "Hoverla after sunset",
+   "location": "Carpathians, Ukraine",
+   "timeOfDay": [
+    "dusk",
+    "dawn"
+   ],
+   "image": "hoverla-dusk.jpg",
+   "mask": "hoverla-dusk_mask.png",
+   "credit": "Khoroshkov",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:%D0%93%D0%BE%D1%80%D0%B0_%D0%93%D0%BE%D0%B2%D0%B5%D1%80%D0%BB%D0%B0_%D0%BF%D1%96%D1%81%D0%BB%D1%8F_%D0%B7%D0%B0%D1%85%D0%BE%D0%B4%D1%83_%D1%81%D0%BE%D0%BD%D1%86%D1%8F.jpg"
+  },
+  {
+   "id": "everest-dusk",
+   "title": "Everest at sunset",
+   "location": "Khumbu, Nepal",
+   "timeOfDay": [
+    "dusk",
+    "night"
+   ],
+   "image": "everest-dusk.jpg",
+   "mask": "everest-dusk_mask.png",
+   "credit": "Nir B. Gurung",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Sunset_view_of_Everest.jpg"
+  },
+  {
+   "id": "vang-vieng-sunset",
+   "title": "Sunset in Vang Vieng",
+   "location": "Laos",
+   "timeOfDay": [
+    "dusk"
+   ],
+   "image": "vang-vieng-sunset.jpg",
+   "mask": "vang-vieng-sunset_mask.png",
+   "credit": "Basile Morin",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Wooden_walkway_leading_to_a_hut_with_straw_roof_at_sunset_with_colorful_sky_in_Vang_Vieng_Laos.jpg"
   }
  ]
 }
