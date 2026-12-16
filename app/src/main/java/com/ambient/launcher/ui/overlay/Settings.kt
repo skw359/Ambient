@@ -84,6 +84,7 @@ import com.ambient.launcher.data.DateStyle
 import com.ambient.launcher.data.GlassStyle
 import com.ambient.launcher.data.LauncherState
 import com.ambient.launcher.data.Rotation
+import com.ambient.launcher.data.ScreensaverBackground
 import com.ambient.launcher.data.TemperatureUnit
 import com.ambient.launcher.data.WallpaperCollection
 import com.ambient.launcher.data.WeatherLocation
@@ -258,10 +259,16 @@ private fun AppearanceSection(state: LauncherState, onStartScreensaver: () -> Un
         },
     )
     ActionRow(
-        "Fade to black",
-        value = onOff(a.screensaverFadeToBlack),
-        subtitle = "Slowly dims the scenery to black and softens the clock, to protect the screen",
-        onClick = { actions.updateAppearance { it.copy(screensaverFadeToBlack = !it.screensaverFadeToBlack) } },
+        "Background",
+        value = when (a.screensaverBackground) {
+            ScreensaverBackground.WALLPAPER -> "Wallpaper"
+            ScreensaverBackground.DIMMED -> "Dimmed wallpaper"
+            ScreensaverBackground.BLACK -> "Black"
+        },
+        subtitle = "Dimmed and Black also soften the clock, to protect the screen",
+        onClick = {
+            actions.updateAppearance { it.copy(screensaverBackground = ScreensaverBackground.entries.after(it.screensaverBackground)) }
+        },
     )
     ActionRow("Preview screensaver", subtitle = "Press any button to come back", onClick = onStartScreensaver)
     SectionHeader("Surfaces")

@@ -9,6 +9,7 @@ import com.ambient.launcher.data.LaunchRecord
 import com.ambient.launcher.data.LauncherState
 import com.ambient.launcher.data.Preferences
 import com.ambient.launcher.data.Rotation
+import com.ambient.launcher.data.ScreensaverBackground
 import com.ambient.launcher.data.StateJson
 import com.ambient.launcher.data.TemperatureUnit
 import com.ambient.launcher.data.WallpaperCollection
@@ -34,7 +35,7 @@ class StateJsonTest {
                 knownApps = setOf("a/.A", "b/.B", "c/.C"),
                 hidden = setOf("c/.C"),
                 wallpaper = WallpaperPrefs("teide", WallpaperCollection.IMPORTED, Rotation.DAILY, true, false, 1234L),
-                appearance = Appearance(ClockFormat.H24, DateStyle.SHORT, TemperatureUnit.FAHRENHEIT, false, false, false, GlassStyle.TINT, FontChoice.MONTSERRAT, screensaverMinutes = 15, screensaverFadeToBlack = true),
+                appearance = Appearance(ClockFormat.H24, DateStyle.SHORT, TemperatureUnit.FAHRENHEIT, false, false, false, GlassStyle.TINT, FontChoice.MONTSERRAT, screensaverMinutes = 15, screensaverBackground = ScreensaverBackground.DIMMED),
                 history = listOf(LaunchRecord("a/.A", 99L)),
             ),
             location = WeatherLocation("Riverside", 33.95, -117.39, "California, United States", fromTimeZone = false),
@@ -70,6 +71,14 @@ class StateJsonTest {
         val decoded = StateJson.decode(legacy)
         assertEquals(listOf("two/.B"), decoded.prefs.dock)
         assertEquals("mayon", decoded.prefs.wallpaper.currentId)
+    }
+
+    @Test
+    fun migratesFadeToBlackToScreensaverBackground() {
+        fun decode(appearance: String) =
+            StateJson.decode("""{"prefs":{"appearance":$appearance}}""").prefs.appearance.screensaverBackground
+        assertEquals(ScreensaverBackground.BLACK, decode("""{"screensaverFadeToBlack":true}"""))
+        assertEquals(ScreensaverBackground.WALLPAPER, decode("""{"screensaverFadeToBlack":false}"""))
     }
 
     @Test

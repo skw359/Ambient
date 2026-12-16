@@ -15,6 +15,9 @@ enum class GlassStyle { BLUR, TINT }
 /** Typeface used for all text, including the clock. */
 enum class FontChoice { DEFAULT, MONTSERRAT }
 
+/** What the screensaver shows behind the clock; [dim] is how far the wallpaper fades to black (0..1). */
+enum class ScreensaverBackground(val dim: Float) { WALLPAPER(0f), DIMMED(0.6f), BLACK(1f) }
+
 enum class Rotation(val minutes: Long) { OFF(0), HOURLY(60), EVERY_3_HOURS(180), DAILY(1440) }
 
 enum class WallpaperCollection { ALL, BUNDLED, IMPORTED }
@@ -39,8 +42,8 @@ data class Appearance(
     val font: FontChoice = FontChoice.DEFAULT,
     /** Minutes without input on the home screen before the screensaver starts; 0 = off. */
     val screensaverMinutes: Int = 5,
-    /** Screensaver dims the scenery to black and softens the clock (burn-in protection). */
-    val screensaverFadeToBlack: Boolean = false,
+    /** Dimming the wallpaper also softens the clock (burn-in protection). */
+    val screensaverBackground: ScreensaverBackground = ScreensaverBackground.WALLPAPER,
     /** Show what Spotify is playing (needs notification access). */
     val showNowPlaying: Boolean = true,
 ) {

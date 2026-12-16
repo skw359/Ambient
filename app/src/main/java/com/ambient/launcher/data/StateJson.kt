@@ -71,7 +71,7 @@ object StateJson {
             put("glass", p.appearance.glass.name)
             put("font", p.appearance.font.name)
             put("screensaverMinutes", p.appearance.screensaverMinutes)
-            put("screensaverFadeToBlack", p.appearance.screensaverFadeToBlack)
+            put("screensaverBackground", p.appearance.screensaverBackground.name)
         })
         put("history", JSONArray().apply {
             p.history.forEach { put(JSONObject().put("app", it.appKey).put("at", it.at)) }
@@ -107,7 +107,11 @@ object StateJson {
                 glass = enumOr(a.optString("glass"), defaults.glass),
                 font = enumOr(a.optString("font"), defaults.font),
                 screensaverMinutes = a.optInt("screensaverMinutes", defaults.screensaverMinutes).coerceIn(0, 240),
-                screensaverFadeToBlack = a.optBoolean("screensaverFadeToBlack", defaults.screensaverFadeToBlack),
+                // Earlier builds stored an on/off "fade to black" instead.
+                screensaverBackground = enumOr(
+                    a.optString("screensaverBackground"),
+                    if (a.optBoolean("screensaverFadeToBlack")) ScreensaverBackground.BLACK else defaults.screensaverBackground,
+                ),
             ),
             history = o.optJSONArray("history")?.let { arr ->
                 (0 until arr.length()).mapNotNull { i ->

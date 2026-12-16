@@ -280,10 +280,11 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
             animationSpec = tween(if (idle) 1600 else 650, easing = FastOutSlowInEasing),
         ) { v, _ -> motion.progress = v }
     }
-    // Optional fade to black: the scenery dims slowly once the screensaver is up; waking restores it fast.
-    val fadeToBlack = appearance.screensaverFadeToBlack
-    LaunchedEffect(idle, fadeToBlack) {
-        val target = if (idle && fadeToBlack) 1f else 0f
+    // Optional dimmed or black background: the scenery dims slowly once the screensaver is up; waking
+    // restores it fast.
+    val screensaverDim = appearance.screensaverBackground.dim
+    LaunchedEffect(idle, screensaverDim) {
+        val target = if (idle) screensaverDim else 0f
         if (target > 0f) delay(900) // let the clock settle in the centre first
         animate(
             motion.dim, target,
@@ -398,7 +399,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
             },
     ) {
         WallpaperLayer(backdrop, Modifier.fillMaxSize())
-        // Black veil for "Fade to black"; drawn only while dimming.
+        // Black veil for the dimmed and black screensaver backgrounds; drawn only while dimming.
         Spacer(
             Modifier.fillMaxSize().drawBehind {
                 val d = motion.dim
