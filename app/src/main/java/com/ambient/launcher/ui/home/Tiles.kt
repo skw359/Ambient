@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ambient.launcher.apps.AppEntry
@@ -200,8 +203,8 @@ fun AppArtwork(entry: AppEntry, modifier: Modifier = Modifier, wide: Boolean = f
     val w: Int
     val h: Int
     if (wide) {
-        h = with(density) { WIDE_RENDER_HEIGHT.roundToPx() }
-        w = (h * WIDE_TILE_ASPECT).roundToInt()
+        h = wideRenderHeight(density)
+        w = wideRenderWidth(h)
     } else {
         w = with(density) { TILE_RENDER_SIZE.roundToPx() }
         h = 0
@@ -217,6 +220,26 @@ fun AppArtwork(entry: AppEntry, modifier: Modifier = Modifier, wide: Boolean = f
         Box(modifier.fillMaxSize().background(Color(0x33FFFFFF), cornerShape(corner, wide)))
     }
 }
+
+private fun wideRenderHeight(density: Density) = with(density) { WIDE_RENDER_HEIGHT.roundToPx() }
+private fun wideRenderWidth(height: Int) = (height * WIDE_TILE_ASPECT).roundToInt()
+
+/**
+ * Loads the wide artwork of [entries] into the icon cache, one at a time, once the home screen has
+ * settled. The apps grid then opens with its tiles ready instead of decoding them mid-animation.
+ */
+@Composable
+fun PreloadWideArtwork(entries: List<AppEntry>) {
+    val icons = LocalGraph.current.icons
+    val density = LocalDensity.current
+    LaunchedEffect(entries, density) {
+        delay(PRELOAD_DELAY_MS)
+        val h = wideRenderHeight(density)
+        entries.forEach { icons.get(it, wideRenderWidth(h), h) }
+    }
+}
+
+private const val PRELOAD_DELAY_MS = 2_000L
 
 /** Rounded shape whose radius is a fraction of the height (wide) or of the side (square). */
 private fun cornerShape(fraction: Float, wide: Boolean): Shape =

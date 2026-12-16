@@ -49,7 +49,8 @@ class WallpaperCatalog(private val context: Context, private val scope: Coroutin
     /** /sdcard/Android/data/com.ambient.launcher/files/wallpapers (no storage permission needed). */
     val importDir: File? get() = context.getExternalFilesDir("wallpapers")
 
-    private var bundled: List<WallpaperEntry>? = null
+    /** Parsed once; a second scan at startup waits for the first instead of parsing again. */
+    private val bundled by lazy { readBundled() }
 
     init {
         rescan()
@@ -57,8 +58,7 @@ class WallpaperCatalog(private val context: Context, private val scope: Coroutin
 
     fun rescan() {
         scope.launch(Dispatchers.IO) {
-            val base = bundled ?: readBundled().also { bundled = it }
-            _entries.value = base + scanImported()
+            _entries.value = bundled + scanImported()
         }
     }
 
@@ -127,7 +127,7 @@ class WallpaperCatalog(private val context: Context, private val scope: Coroutin
             target.delete()
             return@withContext null
         }
-        _entries.value = (bundled ?: emptyList()) + scanImported()
+        _entries.value = bundled + scanImported()
         USER_PREFIX + target.name
     }
 

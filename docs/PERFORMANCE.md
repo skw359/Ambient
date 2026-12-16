@@ -1,7 +1,7 @@
 # Performance
 
 All numbers were measured on the target device — Chromecast with Google TV 4K (Amlogic S905D3,
-4 × Cortex-A55, Mali-G31, 2 GB RAM, 32-bit userspace, 1920 × 1080 @ 59.94 Hz, Android 12) — with
+4 × Cortex-A55, Mali-G31, 2 GB RAM, 32-bit userspace, 1920 × 1080 @ 59.94 Hz, Android 12 at the time) — with
 the **release** build, using `scripts\measure-performance.ps1` (December 2026).
 
 ## Results
@@ -41,13 +41,50 @@ Earlier design choices that were kept because they measured well: cached 1/8-sca
 wallpaper bitmap decoded at window size, disk caches for the app list and icon tiles, the clock in a
 cached offscreen layer, `ACTION_TIME_TICK` instead of a timer.
 
+### 1.1.1
+
+The results table above predates these changes. They were compared with 1.1.0 on the same device,
+now on Android 14 (UTTA.260813.002), on 16 December 2026. Don't compare these numbers with the
+table above: the firmware and the number of runs differ.
+
+| Metric | 1.1.0 | 1.1.1 | |
+|---|---|---|---|
+| Cold start, median of 10 (two rounds each ¹) | 388 / 374 ms | **345 / 350 ms** | about 9 % faster |
+| Graphics memory ¹ | 73.2 / 67.1 MB | **62.8 / 61.9 MB** | 5–10 MB less |
+| Native heap ¹ | 35.6 / 34.7 MB | **32.0 / 32.0 MB** | about 3 MB less |
+| Opening All Apps: slow UI-thread frames per opening ² | 2.7 | **1.4** | about half |
+| Opening All Apps: late frames ² | 26 of 306 (8.5 %) | 28 of 380 (7.4 %) | no clear change |
+| Opening All Apps: median p90 / p99 frame time ² | 46 / 61 ms | 44 / 57 ms | no clear change |
+| Hot start, median of 10 ¹ | 91 / 95 ms | 90 / 92 ms | no change |
+| Dock navigation: late frames ¹ | 1.96 / 2.38 % | 2.00 / 2.10 % | no change |
+| Idle CPU over 60 s ¹ | 1.26 / 1.12 s | 1.08 / 1.01 s | small, only two rounds |
+| Total PSS ¹ | 146.7 / 129.0 MB | 132.8 / 141.6 MB | too noisy to compare |
+
+¹ `measure-performance.ps1`, alternating the two builds (old, new, old, new). ² First opening after a
+cold start, 9 valid runs of 1.1.0 and 11 of 1.1.1. These were not alternated: 1.1.0 was
+measured at night and 1.1.1 the next morning, so treat small differences as noise.
+
+What was changed, and what each change is meant to do (only the total was measured, not each one):
+
+| Change | Intended effect |
+|---|---|
+| Idle-timer input time and the minute clock no longer read in `Home`'s composition | No full home recomposition on every key press and every minute |
+| Wallpaper skipped while the open apps grid or the black screensaver covers it | One full-screen fill less per frame there |
+| App tiles kept as hardware bitmaps; grid artwork preloaded 2 s after the home screen appears | No tile decoding or texture uploads while the grid opens; no second copy in the heap |
+| Wallpaper, blurred backdrop and depth mask decoded in parallel | Shorter black screen at cold start |
+| App labels cached per version; no duplicate app query or catalog parse at startup | Less work at startup and when returning from an app |
+| Imported photos that need cropping stay marked opaque | No blending for the full-screen wallpaper |
+| Hand-written baseline profile for Ambient's own code | Less interpreted code on the first runs after an install |
+
 ## Remaining gaps
 
-- During continuous navigation about 6 % of frames still miss their deadline, mostly from the UI
-  thread starting late (input dispatch) rather than slow drawing. Single, normally paced presses
-  animate smoothly. A Macrobenchmark `FrameTimingMetric` run would give cleaner input timing than
-  shell-injected keys; Baseline Profile *generation* needs Android 13+ or root, which this device
-  does not have, so Ambient relies on the profiles shipped by AndroidX libraries.
+- During continuous navigation some frames still miss their deadline (about 6 % when first measured
+  on Android 12, about 2 % in the longer Android 14 runs), mostly from the UI thread starting late
+  (input dispatch) rather than slow drawing. Single, normally paced presses animate smoothly. A
+  Macrobenchmark `FrameTimingMetric` run would give cleaner input timing than
+  shell-injected keys. `baseline-prof.txt` is written by hand: it lists all of Ambient's own code, on
+  top of the profiles shipped by AndroidX libraries. Generating a profile needs Android 13+ or root,
+  so it may be possible now that the device runs Android 14; this hasn't been tried.
 - The stock launcher misses fewer deadlines but has noticeably higher frame latency (p99 73 ms vs
   38 ms); both are limited by this device's GPU.
 

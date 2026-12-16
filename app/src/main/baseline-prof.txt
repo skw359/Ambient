@@ -1,0 +1,4 @@
+# Compile Ambient's own code ahead of time instead of interpreting it on the first runs after an
+# install or update. AndroidX and Compose ship profiles for their own code; this covers the rest.
+HSPLcom/ambient/launcher/**->**(**)**
+Lcom/ambient/launcher/**;

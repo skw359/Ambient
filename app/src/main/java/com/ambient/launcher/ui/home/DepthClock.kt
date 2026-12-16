@@ -90,6 +90,9 @@ fun DepthClock(
                 val colonCell = dot + if (round) cap * 0.16f else cap * 0.2f
                 val baseline = capTop + cap
                 val offsetPx = IntOffset((-ClockLayout.BOX_LEFT * unit).toInt(), (-ClockLayout.BOX_TOP * unit).toInt())
+                // Rebuilt only when the wallpaper changes them, not on every frame of an animation.
+                var shadedFor: Color? = null
+                var shadowFor = -1f
                 onDrawBehind {
                     val text = time.value
                     val current = backdrop.current
@@ -101,23 +104,29 @@ fun DepthClock(
                     val fit = (size.width * 0.76f / width).coerceAtMost(1f)
                     var x = (size.width - width) / 2f
                     // Bright, slightly translucent at the top; the sky shows through towards the base.
-                    val bottomColor = lerp(Color.White, tint, 0.3f)
-                    paint.shader = LinearGradient(
-                        0f, capTop, 0f, baseline,
-                        intArrayOf(
-                            Color.White.copy(alpha = 1f).toArgb(),
-                            Color.White.copy(alpha = 0.95f).toArgb(),
-                            bottomColor.copy(alpha = 0.55f).toArgb(),
-                        ),
-                        floatArrayOf(0f, 0.45f, 1f),
-                        Shader.TileMode.CLAMP,
-                    )
+                    if (shadedFor != tint) {
+                        shadedFor = tint
+                        val bottomColor = lerp(Color.White, tint, 0.3f)
+                        paint.shader = LinearGradient(
+                            0f, capTop, 0f, baseline,
+                            intArrayOf(
+                                Color.White.copy(alpha = 1f).toArgb(),
+                                Color.White.copy(alpha = 0.95f).toArgb(),
+                                bottomColor.copy(alpha = 0.55f).toArgb(),
+                            ),
+                            floatArrayOf(0f, 0.45f, 1f),
+                            Shader.TileMode.CLAMP,
+                        )
+                    }
                     // A faint shadow only where the sky is bright enough to wash out white digits.
                     val shadowAlpha = ((bright - 0.45f) * 0.5f).coerceIn(0f, 0.16f)
-                    if (shadowAlpha > 0f) {
-                        paint.setShadowLayer(cap * 0.09f, 0f, cap * 0.01f, Color.Black.copy(alpha = shadowAlpha).toArgb())
-                    } else {
-                        paint.clearShadowLayer()
+                    if (shadowFor != shadowAlpha) {
+                        shadowFor = shadowAlpha
+                        if (shadowAlpha > 0f) {
+                            paint.setShadowLayer(cap * 0.09f, 0f, cap * 0.01f, Color.Black.copy(alpha = shadowAlpha).toArgb())
+                        } else {
+                            paint.clearShadowLayer()
+                        }
                     }
                     // Screensaver: the digits move (not the layer), so the mask stays aligned with the
                     // wallpaper; the depth effect fades out because a centred clock would mostly

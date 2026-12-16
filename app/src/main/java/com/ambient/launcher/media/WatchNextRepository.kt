@@ -62,6 +62,13 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
     private val _items = MutableStateFlow<List<WatchNextItem>>(emptyList())
     val items: StateFlow<List<WatchNextItem>> = _items
 
+    /** The TV provider and its permission are part of the firmware, so they are looked up once. */
+    private val supported by lazy {
+        val pm = context.packageManager
+        pm.resolveContentProvider(TvContract.AUTHORITY, 0) != null &&
+            runCatching { pm.getPermissionInfo(PERMISSION, 0) }.isSuccess
+    }
+
     private val _access = MutableStateFlow(computeAccess())
     val access: StateFlow<WatchNextAccess> = _access
 
@@ -74,10 +81,7 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
     }
 
     private fun computeAccess(): WatchNextAccess {
-        val pm = context.packageManager
-        val providerPresent = pm.resolveContentProvider(TvContract.AUTHORITY, 0) != null
-        val permissionDefined = runCatching { pm.getPermissionInfo(PERMISSION, 0) }.isSuccess
-        if (!providerPresent || !permissionDefined) return WatchNextAccess.UNSUPPORTED
+        if (!supported) return WatchNextAccess.UNSUPPORTED
         return if (context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED) {
             WatchNextAccess.GRANTED
         } else {

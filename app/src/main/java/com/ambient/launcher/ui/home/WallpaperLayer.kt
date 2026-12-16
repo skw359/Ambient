@@ -15,12 +15,13 @@ import com.ambient.launcher.wallpaper.LoadedWallpaper
 /**
  * Full-screen wallpaper with a crossfade. Legibility scrims are already baked into the image by
  * [com.ambient.launcher.wallpaper.WallpaperLoader]. Everything is read in the draw phase, so
- * transitions never recompose.
+ * transitions never recompose. While [covered], something opaque hides all of it and it isn't drawn.
  */
 @Composable
-fun WallpaperLayer(backdrop: Backdrop, modifier: Modifier = Modifier) {
+fun WallpaperLayer(backdrop: Backdrop, covered: () -> Boolean, modifier: Modifier = Modifier) {
     Spacer(
         modifier.drawBehind {
+            if (covered()) return@drawBehind
             val current = backdrop.current
             val previous = backdrop.previous
             val p = backdrop.progress

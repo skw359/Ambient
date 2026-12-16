@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** A launchable activity. [key] ("package/activity") is what preferences store. */
 data class AppEntry(
@@ -64,6 +65,9 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
     private var refreshJob: Job? = null
     private var lastRefresh = 0L
 
+    /** Labels by app version and locale: reading one opens that app's resources, which is slow. */
+    private val labels = ConcurrentHashMap<String, String>()
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             val pkg = intent.data?.schemeSpecificPart ?: return
@@ -99,8 +103,9 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         refresh()
     }
 
-    /** Re-queries PackageManager unless that happened within [minIntervalMs]. */
+    /** Re-queries PackageManager unless that happened within [minIntervalMs] or is under way. */
     fun refreshIfStale(minIntervalMs: Long = 30_000) {
+        if (refreshJob?.isActive == true) return
         if (System.currentTimeMillis() - lastRefresh > minIntervalMs) refresh()
     }
 
@@ -124,6 +129,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
 
     private fun query(): List<AppEntry> {
         val self = context.packageName
+        val locales = context.resources.configuration.locales.toLanguageTags()
         val byPackage = LinkedHashMap<String, AppEntry>()
         fun collect(category: String, leanback: Boolean) {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(category)
@@ -141,7 +147,9 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
                     key = "${ai.packageName}/${ai.name}",
                     packageName = ai.packageName,
                     activityName = ai.name,
-                    label = ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { ai.packageName },
+                    label = labels.getOrPut("${ai.packageName}/${ai.name}|$stamp|$locales") {
+                        ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { ai.packageName }
+                    },
                     leanback = leanback,
                     system = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 &&
                         (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0,

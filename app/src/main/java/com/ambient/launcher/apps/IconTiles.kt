@@ -17,6 +17,7 @@ import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.ambient.launcher.core.toHardware
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
@@ -253,10 +254,7 @@ class IconCache(private val context: Context) {
                 Log.w("AmbientIcons", "Tile render failed for ${entry.key}", e)
                 null
             }
-            bitmap?.let { b ->
-                b.prepareToDraw()
-                b.asImageBitmap().also { memory.put(key, it) }
-            }
+            bitmap?.toHardware()?.asImageBitmap()?.also { memory.put(key, it) }
         }
     }
 
@@ -266,5 +264,5 @@ class IconCache(private val context: Context) {
     }
 
     private fun sha1(s: String): String =
-        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).toHexString()
 }

@@ -1,5 +1,6 @@
 package com.ambient.launcher.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
@@ -19,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.input.key.KeyEventType
@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -72,6 +73,7 @@ import com.ambient.launcher.ui.home.SCALE_ROOM
 import com.ambient.launcher.ui.home.DockLayout
 import com.ambient.launcher.ui.home.KeepWatchingRow
 import com.ambient.launcher.ui.home.NowPlayingLayout
+import com.ambient.launcher.ui.home.PreloadWideArtwork
 import com.ambient.launcher.ui.home.NowPlayingInline
 import com.ambient.launcher.ui.home.Separator
 import com.ambient.launcher.ui.home.NowPlayingLine
@@ -88,6 +90,7 @@ import com.ambient.launcher.ui.theme.AmbientType
 import com.ambient.launcher.weather.WeatherSnapshot
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 private const val ANDROID_TV_SETTINGS = "com.android.tv.settings"
 
@@ -191,6 +194,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
         // (Settings › Android settings), and a second gear tile would be confusing.
         allApps.filter { it.key !in inDock && it.key !in prefs.hidden && it.packageName != ANDROID_TV_SETTINGS }
     }
+    PreloadWideArtwork(gridApps)
     val timeline = remember(gridApps.size) {
         LiftTimeline((gridApps.size + DockLayout.COLUMNS - 1) / DockLayout.COLUMNS)
     }
@@ -225,7 +229,8 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     fun homeFade() = 1f - (dockLift() * 1.6f).coerceAtMost(1f)
 
     val now = rememberMinuteClock()
-    LaunchedEffect(now.value) { graph.wallpapers.tick(now.value) }
+    // Collected, not read here: reading it would recompose the whole home screen every minute.
+    LaunchedEffect(now) { snapshotFlow { now.value }.collect { graph.wallpapers.tick(it) } }
 
     // Initial focus on the first dock app. The dock can briefly hold only Settings/All apps while
     // the app list loads, so focus is placed again once the first app appears.
@@ -242,7 +247,9 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     // and the clock + date line glide to the centre. Any key wakes it; that first key only wakes.
     val motion = remember { HomeMotion() }
     var idle by remember { mutableStateOf(false) }
-    var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // Time of the last key press. A plain holder, not state: it changes on every key event, and state
+    // read by the timer below would recompose the whole home screen each time.
+    val lastInput = remember { longArrayOf(SystemClock.elapsedRealtime()) }
     var swallowKey by remember { mutableIntStateOf(-1) }
     var awakeCapReached by remember { mutableStateOf(false) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -251,28 +258,33 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     val canIdle = timeoutMin > 0 && resumed && overlay == Overlay.NONE && menu == null && movingKey == null
 
     fun wake() {
-        lastInput = System.currentTimeMillis()
+        lastInput[0] = SystemClock.elapsedRealtime()
         idle = false
         awakeCapReached = false
     }
 
-    LaunchedEffect(lastInput, canIdle, timeoutMin) {
-        if (!canIdle) return@LaunchedEffect
-        val wait = timeoutMin * 60_000L - (System.currentTimeMillis() - lastInput)
-        if (wait > 0) delay(wait)
-        idle = true
-    }
-    // The screensaver starts from the resting home screen.
-    LaunchedEffect(idle) { if (idle) closeApps() }
-    // Leaving the home screen (an app opens) always ends the screensaver; returning starts the timer over.
+    // Leaving the home screen (an app opens) always ends the screensaver; returning starts the timer
+    // over (so this must come before the timer).
     LaunchedEffect(resumed) {
         if (!resumed) {
             idle = false
             motion.progress = 0f
         } else {
-            lastInput = System.currentTimeMillis()
+            lastInput[0] = SystemClock.elapsedRealtime()
         }
     }
+    LaunchedEffect(canIdle, timeoutMin, idle) {
+        if (!canIdle || idle) return@LaunchedEffect
+        // Keys pressed while waiting push the deadline back, so wait again for what is left.
+        while (true) {
+            val wait = timeoutMin * 60_000L - (SystemClock.elapsedRealtime() - lastInput[0])
+            if (wait <= 0) break
+            delay(wait)
+        }
+        idle = true
+    }
+    // The screensaver starts from the resting home screen.
+    LaunchedEffect(idle) { if (idle) closeApps() }
     // Into the screensaver slowly and calmly; back out quickly so the home screen is usable at once.
     LaunchedEffect(idle) {
         animate(
@@ -292,14 +304,16 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
         ) { v, _ -> motion.dim = v }
     }
     // Burn-in protection: drift a few dp to a new spot every minute while the screensaver shows.
-    LaunchedEffect(idle, now.value) {
+    LaunchedEffect(idle, now) {
         if (!idle) return@LaunchedEffect
-        val (tx, ty) = ScreensaverLayout.drift(now.value / 60_000L)
-        val sx = motion.driftX
-        val sy = motion.driftY
-        animate(0f, 1f, animationSpec = tween(6000, easing = FastOutSlowInEasing)) { t, _ ->
-            motion.driftX = sx + (tx - sx) * t
-            motion.driftY = sy + (ty - sy) * t
+        snapshotFlow { now.value }.collectLatest { time ->
+            val (tx, ty) = ScreensaverLayout.drift(time / 60_000L)
+            val sx = motion.driftX
+            val sy = motion.driftY
+            animate(0f, 1f, animationSpec = tween(6000, easing = FastOutSlowInEasing)) { t, _ ->
+                motion.driftX = sx + (tx - sx) * t
+                motion.driftY = sy + (ty - sy) * t
+            }
         }
     }
     // Ambient's screensaver replaces the system one while it can run, for at most a few hours, after
@@ -382,7 +396,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
             .onFocusChanged { homeHasFocus[0] = it.hasFocus }
             .onPreviewKeyEvent { e ->
                 val code = e.nativeKeyEvent.keyCode
-                lastInput = System.currentTimeMillis()
+                lastInput[0] = SystemClock.elapsedRealtime()
                 when {
                     // Finish swallowing the key that woke the screen (its repeats and key-up).
                     code == swallowKey -> {
@@ -398,7 +412,14 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                 }
             },
     ) {
-        WallpaperLayer(backdrop, Modifier.fillMaxSize())
+        // Nothing of the wallpaper shows under the open apps grid's blurred copy or the fully black
+        // screensaver, so it isn't drawn there: a full-screen fill saved on every frame.
+        val wallpaperCovered = remember {
+            derivedStateOf {
+                motion.dim >= 1f || (lift.value >= 1f && backdrop.current?.backdrop?.hasAlpha == false)
+            }
+        }
+        WallpaperLayer(backdrop, covered = { wallpaperCovered.value }, modifier = Modifier.fillMaxSize())
         // Black veil for the dimmed and black screensaver backgrounds; drawn only while dimming.
         Spacer(
             Modifier.fillMaxSize().drawBehind {

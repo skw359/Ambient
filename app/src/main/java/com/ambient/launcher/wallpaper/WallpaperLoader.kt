@@ -11,7 +11,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.ambient.launcher.core.toHardware
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -47,22 +51,29 @@ class WallpaperLoader(private val context: Context) {
     suspend fun load(entry: WallpaperEntry, width: Int, height: Int, depth: Boolean): LoadedWallpaper? =
         withContext(Dispatchers.IO) {
             try {
-                val (backdrop, stats) = backdropFor(entry, width, height)
-                val image = decodeCover(entry, width, height) ?: return@withContext null
-                // Legibility scrims are baked in once instead of being drawn over the screen
-                // every frame (saves ~70% of a full-screen fill per frame on fill-rate bound GPUs).
-                bakeScrims(image, stats)
-                val mask = if (depth) maskFor(entry, width, height) else null
-                val hw = toDrawable(image)
-                LoadedWallpaper(
-                    id = entry.id,
-                    image = hw.asImageBitmap(),
-                    backdrop = backdrop.asImageBitmap(),
-                    mask = mask?.asImageBitmap(),
-                    clockTint = Color(0xFF000000.toInt() or stats.tint),
-                    topLuma = stats.topLuma,
-                    bottomLuma = stats.bottomLuma,
-                )
+                // The three decodes are independent, so they share the CPU cores: the home screen
+                // stays black until the first wallpaper is ready.
+                coroutineScope {
+                    val blurred = async { backdropFor(entry, width, height) }
+                    val mask = async { if (depth) maskFor(entry, width, height) else null }
+                    val image = decodeCover(entry, width, height)
+                    val (backdrop, stats) = blurred.await()
+                    if (image == null) return@coroutineScope null
+                    // Legibility scrims are baked in once instead of being drawn over the screen
+                    // every frame (saves ~70% of a full-screen fill per frame on fill-rate bound GPUs).
+                    bakeScrims(image, stats)
+                    LoadedWallpaper(
+                        id = entry.id,
+                        image = image.toHardware().asImageBitmap(),
+                        backdrop = backdrop.asImageBitmap(),
+                        mask = mask.await()?.asImageBitmap(),
+                        clockTint = Color(0xFF000000.toInt() or stats.tint),
+                        topLuma = stats.topLuma,
+                        bottomLuma = stats.bottomLuma,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e // a newer wallpaper request replaced this one
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load wallpaper ${entry.id}", e)
                 null
@@ -108,18 +119,12 @@ class WallpaperLoader(private val context: Context) {
         val scale = max(w.toFloat() / src.width, h.toFloat() / src.height)
         val dx = (w - src.width * scale) / 2f
         val dy = (h - src.height * scale) / 2f
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        // Photos stay marked opaque, so the GPU can draw them full-screen without blending.
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, src.hasAlpha())
         val m = Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) }
         Canvas(out).drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         src.recycle()
         return out
-    }
-
-    private fun toDrawable(bitmap: Bitmap): Bitmap {
-        // Hardware bitmaps live in graphics memory and are uploaded once, keeping the Java heap small.
-        val hw = bitmap.copy(Bitmap.Config.HARDWARE, false) ?: return bitmap.also { it.prepareToDraw() }
-        bitmap.recycle()
-        return hw
     }
 
     private class Stats(val tint: Int, val topLuma: Float, val bottomLuma: Float)
@@ -195,7 +200,7 @@ class WallpaperLoader(private val context: Context) {
     }
 
     private fun sha1(s: String) =
-        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).toHexString()
 
     companion object {
         private const val TAG = "AmbientWallpapers"
