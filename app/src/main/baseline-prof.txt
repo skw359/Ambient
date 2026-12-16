@@ -1,4 +1,12 @@
-# Compile Ambient's own code ahead of time instead of interpreting it on the first runs after an
-# install or update. AndroidX and Compose ship profiles for their own code; this covers the rest.
+# Compile Ambient and its libraries ahead of time instead of interpreting parts of them while the
+# home screen opens. AndroidX and Compose ship profiles, but a startup trace still showed
+# interpreted code from them, the Kotlin standard library and coroutines. R8 has already removed
+# unused code, so covering everything costs only 2-3 MB of memory (see docs/PERFORMANCE.md).
 HSPLcom/ambient/launcher/**->**(**)**
 Lcom/ambient/launcher/**;
+HSPLkotlin/**->**(**)**
+Lkotlin/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;
+HSPLandroidx/**->**(**)**
+Landroidx/**;

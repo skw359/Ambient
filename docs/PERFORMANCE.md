@@ -49,7 +49,7 @@ table above: the firmware and the number of runs differ.
 
 | Metric | 1.1.0 | 1.1.1 | |
 |---|---|---|---|
-| Cold start, median of 10 (two rounds each ¹) | 388 / 374 ms | **345 / 350 ms** | about 9 % faster |
+| Opening Ambient after a force-stop, median of 10 (two rounds each ¹ ³) | 388 / 374 ms | **345 / 350 ms** | about 9 % faster |
 | Graphics memory ¹ | 73.2 / 67.1 MB | **62.8 / 61.9 MB** | 5–10 MB less |
 | Native heap ¹ | 35.6 / 34.7 MB | **32.0 / 32.0 MB** | about 3 MB less |
 | Opening All Apps: slow UI-thread frames per opening ² | 2.7 | **1.4** | about half |
@@ -61,8 +61,11 @@ table above: the firmware and the number of runs differ.
 | Total PSS ¹ | 146.7 / 129.0 MB | 132.8 / 141.6 MB | too noisy to compare |
 
 ¹ `measure-performance.ps1`, alternating the two builds (old, new, old, new). ² First opening after a
-cold start, 9 valid runs of 1.1.0 and 11 of 1.1.1. These were not alternated: 1.1.0 was
+force-stop, 9 valid runs of 1.1.0 and 11 of 1.1.1. These were not alternated: 1.1.0 was
 measured at night and 1.1.1 the next morning, so treat small differences as noise.
+³ Not a true cold start, although these results first called it one: with Now Playing turned on,
+Android restarts Ambient's process for its notification listener about 0.1 s after a force-stop, so
+the process was already running and only the home screen was created.
 
 What was changed, and what each change is meant to do (only the total was measured, not each one):
 
@@ -71,19 +74,40 @@ What was changed, and what each change is meant to do (only the total was measur
 | Idle-timer input time and the minute clock no longer read in `Home`'s composition | No full home recomposition on every key press and every minute |
 | Wallpaper skipped while the open apps grid or the black screensaver covers it | One full-screen fill less per frame there |
 | App tiles kept as hardware bitmaps; grid artwork preloaded 2 s after the home screen appears | No tile decoding or texture uploads while the grid opens; no second copy in the heap |
-| Wallpaper, blurred backdrop and depth mask decoded in parallel | Shorter black screen at cold start |
+| Wallpaper, blurred backdrop and depth mask decoded in parallel | Shorter black screen when Ambient opens |
 | App labels cached per version; no duplicate app query or catalog parse at startup | Less work at startup and when returning from an app |
 | Imported photos that need cropping stay marked opaque | No blending for the full-screen wallpaper |
 | Hand-written baseline profile for Ambient's own code | Less interpreted code on the first runs after an install |
 
+### 1.1.2
+
+Based on Perfetto traces of Ambient opening after a force-stop (process already running, see ³).
+Each version was launched 10 times per round, with tracing on, alternating the versions. "Fade-in
+starts" is when the wallpaper is ready and the black screen begins to clear. Medians:
+
+| Version | Rounds | First frame | Fade-in starts |
+|---|---|---|---|
+| 1.1.1 | 1 / 2 / 3 / 4 | 387 / 384 / 386 / 379 ms | 518 / 516 / 519 / 517 ms |
+| Wallpaper decodes one at a time, as in 1.1.0 | 1 / 2 | 393 / 398 ms | 527 / 524 ms |
+| Two decodes at a time instead of three | 1 / 2 | 372 / 373 ms | 510 / 506 ms |
+| Baseline profile covers Kotlin, coroutines and AndroidX too | 1 / 2 / 3 / 4 | 366 / 367 / 364 / 365 ms | 480 / 487 / 480 / 486 ms |
+| **Both changes (1.1.2)** | 3 / 4 | **365 / 358 ms** | **476 / 471 ms** |
+
+Cost of both changes: total PSS went from 94.5 / 94.1 MB to 96.5 / 97.5 MB, mostly compiled code.
+Opening All Apps has the same 2 late frames of 35; its slowest frame was 53-57 ms instead of
+46-53 ms (12 openings each).
+
 ## Remaining gaps
 
+- While Ambient opens, the main thread is still blocked for about 20 ms (uninterruptible sleep, ended
+  by a wallpaper decoding thread), probably by contention for the process's memory map. It happens
+  with one, two or three decodes at a time.
 - During continuous navigation some frames still miss their deadline (about 6 % when first measured
   on Android 12, about 2 % in the longer Android 14 runs), mostly from the UI thread starting late
   (input dispatch) rather than slow drawing. Single, normally paced presses animate smoothly. A
   Macrobenchmark `FrameTimingMetric` run would give cleaner input timing than
-  shell-injected keys. `baseline-prof.txt` is written by hand: it lists all of Ambient's own code, on
-  top of the profiles shipped by AndroidX libraries. Generating a profile needs Android 13+ or root,
+  shell-injected keys. `baseline-prof.txt` is written by hand: it lists all of Ambient's own code, plus
+  Kotlin, coroutines and AndroidX. Generating a profile needs Android 13+ or root,
   so it may be possible now that the device runs Android 14; this hasn't been tried.
 - The stock launcher misses fewer deadlines but has noticeably higher frame latency (p99 73 ms vs
   38 ms); both are limited by this device's GPU.

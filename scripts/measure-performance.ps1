@@ -1,7 +1,9 @@
 <#
 .SYNOPSIS
   Repeatable performance measurements on the connected TV, written to out\perf-<time>.txt:
-    - cold start (process killed) and hot start (returning from another app), via am start -W
+    - start after a force-stop and hot start (returning from another app), via am start -W.
+      With Now Playing turned on, Android restarts Ambient's process for its notification listener
+      right after the force-stop, so that is not a true cold start; the report says which it was.
     - frame timing while navigating the dock (paced D-pad input from monkey, arrow keys only)
     - memory (PSS) and CPU used while idle on the home screen
   Use the release build (scripts\install.ps1); debug builds are several times slower.
@@ -30,15 +32,18 @@ Log ("Ambient performance - {0} - device {1}" -f (Get-Date), $s)
 Log ((Invoke-Adb $s shell getprop ro.product.model) + ' / Android ' + (Invoke-Adb $s shell getprop ro.build.version.release) + ' / ' + (Invoke-Adb $s shell getprop ro.build.id))
 Log ((Invoke-Adb $s shell "dumpsys package dexopt | grep -A2 '\[$Package\]' | tail -1") | Out-String).Trim()
 
-Write-Step 'Cold start'
+Write-Step 'Start after a force-stop'
 $cold = @()
+$alreadyRunning = 0
 for ($i = 0; $i -lt $Runs; $i++) {
     Invoke-Adb $s shell am force-stop $Package
     Start-Sleep -Seconds 2
+    if ((Invoke-Adb $s shell "pidof $Package || true" | Out-String).Trim()) { $alreadyRunning++ }
     $cold += Get-StartMs (Invoke-Adb $s shell am start -W -n $Activity)
     Start-Sleep -Seconds 3
 }
-Log ('Cold start (first frame): ' + (Summarize $cold))
+Log ('Start after a force-stop (first frame): ' + (Summarize $cold))
+Log ("  Process already running again before the start: $alreadyRunning of $Runs (0 = true cold starts)")
 
 Write-Step 'Hot start'
 $hot = @()

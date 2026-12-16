@@ -51,11 +51,15 @@ class WallpaperLoader(private val context: Context) {
     suspend fun load(entry: WallpaperEntry, width: Int, height: Int, depth: Boolean): LoadedWallpaper? =
         withContext(Dispatchers.IO) {
             try {
-                // The three decodes are independent, so they share the CPU cores: the home screen
-                // stays black until the first wallpaper is ready.
+                // The home screen stays black until the first wallpaper is ready, so the full-size
+                // image is decoded alongside the two others. Those take turns: three decodes at once
+                // compete with the main thread while it builds the home screen, and start slower.
                 coroutineScope {
                     val blurred = async { backdropFor(entry, width, height) }
-                    val mask = async { if (depth) maskFor(entry, width, height) else null }
+                    val mask = async {
+                        blurred.join()
+                        if (depth) maskFor(entry, width, height) else null
+                    }
                     val image = decodeCover(entry, width, height)
                     val (backdrop, stats) = blurred.await()
                     if (image == null) return@coroutineScope null
