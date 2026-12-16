@@ -14,7 +14,6 @@ An Android TV launcher built for performance and stability.
 - **Keep watching.** Shows Watch Next entries that apps publish to Android TV, with progress and resume. See [the limitations](docs/PLATFORM-LIMITATIONS.md#keep-watching).
 - **Now playing.** Shows the current Spotify track and cover art. Select opens Spotify, and holding select plays or pauses. It needs notification access, which you can grant in *Settings → Now playing*.
 - **Screensaver.** After a set idle time (five minutes by default), the dock fades away and the clock moves to the centre, drifting slightly each minute to protect the screen. While it is enabled, it replaces Google TV's screensaver on the home screen for up to four hours.
-- **Fonts.** Choose Roboto Flex or Montserrat in *Settings → Appearance → Font*.
 
 Everything is controlled from the remote, and most settings live in the in-app Settings screen.
 
@@ -32,7 +31,7 @@ $env:AMBIENT_DEVICE = '192.168.0.246:5555'       # optional, for the other scrip
 
 Google TV's launcher claims the HOME intent with a system-only priority, so choosing Ambient as the home app does not change what the Home button opens. See [docs/PLATFORM-LIMITATIONS.md](docs/PLATFORM-LIMITATIONS.md#home-button) for details.
 
-The recommended fix is the **Ambient Home button** accessibility service. It is opt-in, reacts only to the Home key and never reads screen content.
+The recommended fix is the **Ambient Home button** accessibility service.
 
 ```powershell
 .\scripts\enable-home-button.ps1        # opens Accessibility settings on the TV
@@ -76,8 +75,7 @@ The recommended fix is the **Ambient Home button** accessibility service. It is 
 
 ## Privacy
 
-Ambient does not have analytics, ads, crash reporting or accounts. Its only network traffic is the optional weather lookup, plus artwork that apps or Spotify publish as a web address. Settings stay on the device and are excluded from cloud backup.
-
+Ambient does not have analytics, ads, crash reporting or accounts.
 Ambient requests `INTERNET` for weather and, optionally, `READ_TV_LISTINGS` for Keep watching. Both the Home-button service and notification access are off until you turn them on.
 
 ## Building from source
@@ -87,7 +85,7 @@ Ambient requests `INTERNET` for weather and, optionally, `READ_TV_LISTINGS` for 
 .\gradlew.bat :app:testDebugUnitTest :app:lintRelease
 ```
 
-Use the **release** build on the TV, since debug builds of Compose apps run several times slower. The release variant is signed with the local debug key, so use a real keystore before you distribute it.
+Use the **release** build on the TV, since debug builds of Compose apps run several times slower
 
 ## More documentation
 
