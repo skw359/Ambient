@@ -34,6 +34,9 @@ object ScreensaverLayout {
      */
     const val CENTER_SHIFT = 122f
 
+    /** Top of the Now playing line, below the centred clock (which ends at 368 dp). */
+    const val PLAYING_TOP = 400f
+
     /** How far the dock sinks while fading out, in dp. */
     const val DOCK_SINK = 28f
 

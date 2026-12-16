@@ -19,6 +19,13 @@ import org.junit.Test
 
 class StateJsonTest {
     @Test
+    fun nowPlayingSettingRoundTripsAndDefaultsOn() {
+        val off = LauncherState().updatePrefs { it.copy(appearance = it.appearance.copy(showNowPlaying = false)) }
+        assertEquals(false, StateJson.decode(StateJson.encode(off)).prefs.appearance.showNowPlaying)
+        assertEquals(true, StateJson.decode("{}").prefs.appearance.showNowPlaying)
+    }
+
+    @Test
     fun roundTripsEveryField() {
         val state = LauncherState(
             prefs = Preferences(

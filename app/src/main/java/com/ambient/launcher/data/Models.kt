@@ -41,6 +41,8 @@ data class Appearance(
     val screensaverMinutes: Int = 5,
     /** Screensaver dims the scenery to black and softens the clock (burn-in protection). */
     val screensaverFadeToBlack: Boolean = false,
+    /** Show what Spotify is playing (needs notification access). */
+    val showNowPlaying: Boolean = true,
 ) {
     companion object {
         val SCREENSAVER_CHOICES = listOf(0, 1, 2, 5, 10, 15, 30)

@@ -107,6 +107,7 @@ private enum class Section(val title: String) {
     WEATHER("Weather"),
     APPS("Apps & dock"),
     WATCHING("Keep watching"),
+    PLAYING("Now playing"),
     DEVICE("Device"),
     ABOUT("About"),
 }
@@ -187,6 +188,7 @@ fun SettingsScreen(
                             Section.WEATHER -> WeatherSection(state)
                             Section.APPS -> AppsSection(state, apps, onOpenAllApps)
                             Section.WATCHING -> WatchingSection(state)
+                            Section.PLAYING -> NowPlayingSection(state)
                             Section.DEVICE -> DeviceSection()
                             Section.ABOUT -> AboutSection()
                         }
@@ -487,6 +489,27 @@ private fun WatchingSection(state: LauncherState) {
         "Keep watching shows only what apps publish to Android TV's Watch Next list. Many streaming apps " +
             "publish only to Google's own home screen; their history isn't readable by other launchers. " +
             "When nothing is shared, the row stays hidden.",
+    )
+}
+
+@Composable
+private fun NowPlayingSection(state: LauncherState) {
+    val graph = LocalGraph.current
+    val actions = LocalActions.current
+    val allowed by graph.nowPlaying.access.collectAsStateWithLifecycle()
+    val a = state.prefs.appearance
+    SectionHeader("Now playing")
+    ActionRow("Show Spotify", modifier = Modifier.sectionEntry(), value = onOff(a.showNowPlaying), onClick = { actions.updateAppearance { it.copy(showNowPlaying = !it.showNowPlaying) } })
+    ActionRow(
+        "Notification access",
+        value = if (allowed) "Allowed" else "Not allowed",
+        subtitle = if (allowed) "Turn off under Notification access > Ambient Now playing"
+        else "Allow Ambient Now playing (or run scripts/enable-now-playing.ps1)",
+        onClick = { actions.startIntent(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+    )
+    InfoText(
+        "Shows the current Spotify track on the home screen and screensaver. Android only shares it with " +
+            "apps that have notification access; Ambient does not read your notifications or other apps' playback.",
     )
 }
 

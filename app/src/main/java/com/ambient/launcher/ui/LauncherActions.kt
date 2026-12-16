@@ -36,6 +36,10 @@ class LauncherActions(private val activity: Activity, private val graph: AppGrap
         if (!graph.watchNext.resume(activity, item)) toast("Couldn't resume ${item.title}")
     }
 
+    fun openNowPlaying() {
+        if (!graph.nowPlaying.open(activity)) toast("Spotify couldn't be opened")
+    }
+
     fun appInfo(entry: AppEntry) {
         if (!graph.apps.openAppInfo(activity, entry.packageName)) toast("App info isn't available on this device")
     }

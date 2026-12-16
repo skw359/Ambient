@@ -35,6 +35,6 @@ fun DateWeatherLine(
 }
 
 @Composable
-private fun Separator() {
+internal fun Separator() {
     BasicText(" · ", style = AmbientType.dateRegular.copy(color = AmbientColors.separator), modifier = Modifier.padding(horizontal = 3.dp))
 }

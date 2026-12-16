@@ -67,6 +67,7 @@ object StateJson {
             put("showWeather", p.appearance.showWeather)
             put("showKeepWatching", p.appearance.showKeepWatching)
             put("showAppNames", p.appearance.showAppNames)
+            put("showNowPlaying", p.appearance.showNowPlaying)
             put("glass", p.appearance.glass.name)
             put("font", p.appearance.font.name)
             put("screensaverMinutes", p.appearance.screensaverMinutes)
@@ -102,6 +103,7 @@ object StateJson {
                 showWeather = a.optBoolean("showWeather", defaults.showWeather),
                 showKeepWatching = a.optBoolean("showKeepWatching", defaults.showKeepWatching),
                 showAppNames = a.optBoolean("showAppNames", defaults.showAppNames),
+                showNowPlaying = a.optBoolean("showNowPlaying", defaults.showNowPlaying),
                 glass = enumOr(a.optString("glass"), defaults.glass),
                 font = enumOr(a.optString("font"), defaults.font),
                 screensaverMinutes = a.optInt("screensaverMinutes", defaults.screensaverMinutes).coerceIn(0, 240),

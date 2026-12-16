@@ -33,6 +33,7 @@
         <intent><action android:name="android.settings.APPLICATION_SETTINGS" /></intent>
         <intent><action android:name="android.settings.DATE_SETTINGS" /></intent>
         <intent><action android:name="android.settings.ACCESSIBILITY_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" /></intent>
         <intent>
             <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
             <data android:scheme="package" />
@@ -97,6 +98,17 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/home_button_service" />
+        </service>
+
+        <!-- Optional, user-enabled: lets Ambient see Spotify's media session (Now playing). -->
+        <service
+            android:name=".media.NowPlayingListener"
+            android:exported="false"
+            android:label="@string/now_playing_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

@@ -14,6 +14,7 @@ An Android TV Launcher aimed for performance and stability.
 | **Wallpapers** | 14 bundled, licensed landscapes (see [ATTRIBUTION.md](ATTRIBUTION.md)), your own photos, collections, automatic rotation, and optional time-of-day matching using real sunrise/sunset. |
 | **Date & weather** | `Dec 14 · ☼ 59°` from [Open-Meteo](https://open-meteo.com) (no key, no account). Location defaults to your time zone's city and can be searched in Settings. Works offline (the line just shows the date). |
 | **Keep watching** | Shows Watch Next entries that apps publish to Android TV, with progress and resume. Hidden when there is nothing legitimate to show — see [limitations](docs/PLATFORM-LIMITATIONS.md#keep-watching). |
+| **Now playing** | The current Spotify track and cover, at the end of the date and weather line and on the screensaver. **Select** opens Spotify; **hold select** plays or pauses. A paused track disappears after 30 minutes. Needs notification access (*Settings → Now playing*, or `scripts\enable-now-playing.ps1`). |
 | **Screensaver** | After a set idle time on the home screen (*Settings → Appearance*; default 5 minutes, or off) the dock fades away and the clock, date and weather glide to the centre, drifting slightly each minute to protect the screen. Optional *Fade to black* then dims the scenery to black and softens the clock to about 40 % to protect the screen. Any button brings everything back; that first press only wakes. While Ambient's screensaver is enabled it replaces Google TV's on the home screen for up to 4 hours. |
 | **Fonts** | *Settings → Appearance → Font*: the default (Roboto Flex, condensed clock) or Montserrat, applied to the clock and all text instantly. |
 | **Settings** | Wallpaper, appearance, clock & date, weather, apps & dock, Keep watching, Android settings shortcuts, HDMI inputs (when the device has any), home-app status, credits. All remote-friendly. |
@@ -67,6 +68,7 @@ the Home key and never reads screen content:
 | `logs.ps1 [-Follow] [-Save]` | Ambient's logs; `-Save` also captures meminfo/gfxinfo/activities. |
 | `import-wallpapers.ps1 [-Path dir] [-Clear]` | Imports your photos (JPEG/PNG/WebP/HEIC): rotates upright, downsizes, strips location metadata, copies to the TV. Defaults to `.\wallpapers\`. Needs Python with `pillow` and `pillow-heif`. |
 | `push-wallpaper.ps1 -Path …` | Copies already-prepared images as they are. |
+| `enable-now-playing.ps1 [-Disable]` | Grants (or removes) the notification access that Now playing needs. |
 | `grant-permissions.ps1 [-Revoke]` | Grants the optional `READ_TV_LISTINGS` permission for Keep watching. |
 | `set-default-launcher.ps1` | Tries the standard default-home mechanisms and reports what the firmware does. |
 | `enable-home-button.ps1` | Opens Accessibility settings (or `-Apply` / `-Disable` over ADB, with confirmation). |
@@ -85,11 +87,14 @@ the Home key and never reads screen content:
 
 Ambient does not have analytics, ads, crash reporting or accounts. Its only network traffic is the
 optional weather lookup (the chosen coordinates, at most every 30 minutes while the home screen is
-visible) and, if apps publish Watch Next artwork by URL, those images. Settings stay on the device
+visible) and, if apps publish Watch Next artwork by URL, those images. Spotify cover art given
+as a web address is downloaded the same way. Settings stay on the device
 and are excluded from cloud backup and device transfer.
 
 Permissions: `INTERNET` (weather); `READ_TV_LISTINGS` (optional, Keep watching). The optional
-Home-button accessibility service is off until you enable it.
+Home-button accessibility service is off until you enable it, as is notification access for Now
+playing. That access would let an app read notifications; Ambient's listener is empty and only Spotify's
+media session is read.
 
 ## Building from source
 

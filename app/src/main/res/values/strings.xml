@@ -2,4 +2,5 @@
     <string name="app_name">Ambient</string>
     <string name="home_service_label">Ambient Home button</string>
     <string name="home_service_description">Makes the remote\'s Home button open Ambient on Google TV, where the built-in launcher otherwise always takes over. Ambient only watches for the Home key and for the Google TV home screen appearing; it does not read what is on screen.</string>
+    <string name="now_playing_listener_label">Ambient Now playing</string>
 </resources>

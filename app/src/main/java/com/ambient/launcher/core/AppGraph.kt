@@ -5,6 +5,7 @@ import com.ambient.launcher.apps.AppRepository
 import com.ambient.launcher.apps.IconCache
 import com.ambient.launcher.data.DockOps
 import com.ambient.launcher.data.LauncherStore
+import com.ambient.launcher.media.NowPlayingRepository
 import com.ambient.launcher.media.WatchNextRepository
 import com.ambient.launcher.wallpaper.WallpaperCatalog
 import com.ambient.launcher.wallpaper.WallpaperController
@@ -32,6 +33,7 @@ class AppGraph(context: Context) {
     val icons = IconCache(appContext)
     val weather = WeatherRepository(appContext, scope, store)
     val watchNext = WatchNextRepository(appContext, scope)
+    val nowPlaying = NowPlayingRepository(appContext, scope)
     val wallpapers = WallpaperController(
         scope = scope,
         store = store,

@@ -46,12 +46,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         graph.apps.refreshIfStale()
         graph.watchNext.start()
+        graph.nowPlaying.start()
         graph.wallpapers.catalog.rescan()
     }
 
     override fun onPause() {
         super.onPause()
         graph.watchNext.stop()
+        graph.nowPlaying.stop()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
