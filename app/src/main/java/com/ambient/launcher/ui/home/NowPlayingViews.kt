@@ -35,11 +35,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ambient.launcher.apps.AppEntry
 import com.ambient.launcher.media.NowPlaying
+import com.ambient.launcher.ui.components.PauseIcon
 import com.ambient.launcher.ui.components.tvClickable
 import com.ambient.launcher.ui.theme.AmbientColors
 import com.ambient.launcher.ui.theme.AmbientMotion
@@ -81,7 +84,7 @@ fun NowPlayingInline(
             coverCorner = 4.dp,
             gap = 8.dp,
             textMaxWidth = NowPlayingLayout.textMaxWidth,
-            prefix = if (item.playing) "" else "Paused  ·  ",
+            showPaused = !item.playing,
         )
         BasicText(
             if (item.playing) "Hold to pause" else "Hold to play",
@@ -116,13 +119,20 @@ fun NowPlayingLine(
     coverCorner: Dp = 7.dp,
     gap: Dp = 12.dp,
     textMaxWidth: Dp = 560.dp,
-    prefix: String = "",
+    showPaused: Boolean = false,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Cover(item, app, coverSize, RoundedCornerShape(coverCorner))
         Spacer(Modifier.width(gap))
+        if (showPaused) {
+            PauseIcon(
+                Modifier.size(13.dp).semantics { contentDescription = "Paused" },
+                AmbientColors.textSecondary,
+            )
+            Spacer(Modifier.width(6.dp))
+        }
         BasicText(
-            prefix + if (item.artist.isEmpty()) item.title else "${item.title}  ·  ${item.artist}",
+            if (item.artist.isEmpty()) item.title else "${item.title}  ·  ${item.artist}",
             style = AmbientType.dateRegular,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

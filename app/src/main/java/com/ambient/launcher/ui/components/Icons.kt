@@ -3,6 +3,7 @@ package com.ambient.launcher.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -60,6 +61,17 @@ fun MoreIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) 
     val r = s * 0.075f
     val gap = s * 0.27f
     for (i in -1..1) drawCircle(color, r, Offset(center.x + i * gap, center.y))
+}
+
+/** Two rounded bars. */
+@Composable
+fun PauseIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) {
+    val s = min(size.width, size.height)
+    val bar = Size(s * 0.24f, s * 0.8f)
+    val top = center.y - bar.height / 2
+    for (x in listOf(center.x - s * 0.34f, center.x + s * 0.1f)) {
+        drawRoundRect(color, Offset(x, top), bar, CornerRadius(s * 0.07f))
+    }
 }
 
 @Composable
