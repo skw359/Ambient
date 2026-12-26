@@ -32,6 +32,23 @@ class DockOpsTest {
     }
 
     @Test
+    fun resettingTheDockLeavesHiddenAppsOut() {
+        val apps = (1..8).map { app("p$it", "App $it") }
+        val reset = Preferences(dockSeeded = false, hidden = setOf("p2/.Main"))
+        val after = DockOps.reconcile(reset, apps)
+        assertEquals(listOf(1, 3, 4, 5, 6, 7).map { "p$it/.Main" }, after.dock)
+        assertEquals(setOf("p2/.Main"), after.hidden)
+    }
+
+    @Test
+    fun uninstalledAppStaysOutOfTheDock() {
+        val seeded = DockOps.reconcile(Preferences(), listOf(netflix, disney))
+        val forgotten = DockOps.forgetPackage(seeded, netflix.packageName)
+        assertSame(forgotten, DockOps.reconcile(forgotten, listOf(disney)))
+        assertEquals(listOf(disney.key), forgotten.dock)
+    }
+
+    @Test
     fun reconcileSeedsOnceThenAppendsOnlyNewTvApps() {
         val first = DockOps.reconcile(Preferences(), listOf(netflix, youtube))
         assertTrue(first.dockSeeded)
