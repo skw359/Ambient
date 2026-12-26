@@ -91,7 +91,6 @@ fun FocusTile(
     onLongClick: (() -> Unit)? = null,
     lifted: Boolean = false,
     focusScale: Float = 1.1f,
-    focusRise: Dp = 0.dp,
     aspect: Float = 1f,
     cornerFraction: Float = TILE_CORNER_FRACTION,
     focusStyle: FocusStyle = FocusStyle.RING,
@@ -107,7 +106,6 @@ fun FocusTile(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val liftPx = with(density) { 7.dp.toPx() }
-    val risePx = with(density) { focusRise.toPx() }
     val shadowPaint = remember { if (focusStyle == FocusStyle.SHADOW) ShadowPaint() else null }
     // The name is measured once here and only drawn (faded with focus) below the tile, so it takes
     // no layout space and focus changes never re-measure it.
@@ -126,7 +124,7 @@ fun FocusTile(
                 val s = 1f + (focusScale - 1f) * focus.value + 0.08f * lift
                 scaleX = s
                 scaleY = s
-                translationY = -lift * liftPx - focus.value * risePx
+                translationY = -lift * liftPx
             }
             .drawWithContent {
                 val ring = if (focusStyle == FocusStyle.RING) focus.value else focus.value * lift

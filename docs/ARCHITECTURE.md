@@ -72,12 +72,11 @@ screenshots (clock cap height 159 dp at 87 dp from the top, dock 77 dp tall with
 `AmbientCanvas` overrides `LocalDensity` so that canvas always maps to the real window, keeping the
 proportions identical at 720p, 1080p and 4K.
 
-`Appearance.alternativeLayout` switches the home screen to `AlternativeHome`: a top row, a details and
-poster row, and a floating dock in a column that adapts to the window's height. The wallpaper, apps
-grid, screensaver, menus and data sources are shared with the original layout. The first six pinned
-apps are `Preferences.dock`, shared by both layouts; the rest are in `dockExtra`, which the original
-layout ignores. Both rows scroll in whole-tile steps from the focus callback instead of Compose's
-scroll-to-focus, which mixes the focused tile's scaled position with its unscaled size.
+`Appearance.alternativeLayout` replaces the clock and Keep watching with `AlternativeHome`: a top row
+and a details and poster row that adapt to the window's height. Everything else, including the dock
+and its lift into the apps grid, is shared with the original layout. The poster row scrolls from the
+focus callback instead of Compose's scroll-to-focus, which mixes the focused card's scaled position
+with its unscaled size.
 
 ## Focus and input
 

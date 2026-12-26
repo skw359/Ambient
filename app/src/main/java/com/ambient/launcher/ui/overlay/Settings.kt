@@ -234,7 +234,7 @@ private fun AppearanceSection(state: LauncherState, onStartScreensaver: () -> Un
         "Alternative Home Layout",
         modifier = Modifier.sectionEntry(),
         value = onOff(a.alternativeLayout),
-        subtitle = "Status and quick actions on top, Continue Watching in the middle, a compact dock below",
+        subtitle = "Status and quick actions on top, Continue Watching in the middle",
         onClick = { actions.updateAppearance { it.copy(alternativeLayout = !it.alternativeLayout) } },
     )
     SectionHeader("Text")

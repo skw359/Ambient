@@ -79,7 +79,10 @@ import com.ambient.launcher.ui.home.Separator
 import com.ambient.launcher.ui.home.NowPlayingLine
 import com.ambient.launcher.media.NowPlayingRepository
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import com.ambient.launcher.ui.home.AlternativeFocus
+import com.ambient.launcher.ui.home.verticalKeys
 import com.ambient.launcher.system.SystemShortcut
 import com.ambient.launcher.system.SystemShortcuts
 import com.ambient.launcher.ui.components.GearIcon
@@ -178,9 +181,8 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     val appsByKey = remember(allApps) { allApps.associateBy { it.key } }
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val alternative = appearance.alternativeLayout
-    val pinned = DockOps.pinned(prefs)
-    val dockApps = remember(pinned, alternative, prefs.hidden, appsByKey) {
-        pinned.take(DockOps.capacity(prefs)).mapNotNull { appsByKey[it] }.filter { it.key !in prefs.hidden }
+    val dockApps = remember(prefs.dock, prefs.hidden, appsByKey) {
+        prefs.dock.take(DockOps.MAX_DOCK_SIZE).mapNotNull { appsByKey[it] }.filter { it.key !in prefs.hidden }
     }
 
     SideEffect {
@@ -192,8 +194,8 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     var menu by remember { mutableStateOf<Pair<AppEntry, MenuSource>?>(null) }
     var movingKey by remember { mutableStateOf<String?>(null) }
     val firstFocus = remember { FocusRequester() }
-    val dockFocus = remember(alternative) { DockFocus() }
-    val gridFocus = remember { FocusRequester() }
+    val dockFocus = remember { DockFocus() }
+    val alternativeFocus = remember { AlternativeFocus() }
 
     // ---- Apps grid -----------------------------------------------------------------------------
     // Down on the dock lifts it to the top of the screen, where it becomes the first row of a grid
@@ -204,8 +206,8 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     var gridStartColumn by remember { mutableIntStateOf(0) }
     val lift = remember { Animatable(0f) }
     val showGrid by remember { derivedStateOf { appsOpen || lift.value > 0f } }
-    val gridApps = remember(allApps, dockApps, prefs.hidden, alternative) {
-        val inDock = if (alternative) emptySet() else dockApps.mapTo(HashSet()) { it.key }
+    val gridApps = remember(allApps, dockApps, prefs.hidden) {
+        val inDock = dockApps.mapTo(HashSet()) { it.key }
         // Android TV's own Settings app is left out: the dock's Settings tile covers it
         // (Settings › Android settings), and a second gear tile would be confusing.
         allApps.filter { it.key !in inDock && it.key !in prefs.hidden && it.packageName != ANDROID_TV_SETTINGS }
@@ -238,8 +240,8 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     }
     fun closeApps() {
         if (!appsOpen) return
+        dockFocus.restore() // out of the grid first, so focus isn't lost when it goes away
         appsOpen = false
-        dockFocus.restore() // out of the grid now, so focus isn't lost when it goes away
     }
     /** Fades the clock, date and Keep Watching out over the first part of the lift. */
     fun homeFade() = 1f - (dockLift() * 1.6f).coerceAtMost(1f)
@@ -341,6 +343,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
         }
     }
     val view = LocalView.current
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val keepAwake = canIdle && !awakeCapReached
     DisposableEffect(view, keepAwake) {
         view.keepScreenOn = keepAwake
@@ -354,8 +357,8 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
             overlay = Overlay.NONE
             menu = null
             movingKey = null
-            appsOpen = false
             runCatching { firstFocus.requestFocus() }
+            appsOpen = false
             lift.snapTo(0f)
         }
     }
@@ -403,8 +406,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
         if (menu != null || overlay != Overlay.NONE) return@LaunchedEffect
         awaitFrame()
         awaitFrame()
-        if (homeHasFocus[0]) return@LaunchedEffect
-        if (alternative && appsOpen) runCatching { gridFocus.requestFocus() } else dockFocus.restore()
+        if (!homeHasFocus[0]) dockFocus.restore()
     }
     val inputs by produceState(emptyList<SystemShortcut>(), alternative) {
         if (alternative) value = withContext(Dispatchers.IO) { SystemShortcuts.inputs(context) }
@@ -508,6 +510,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                 )
             }
 
+            val showPosters = appearance.showKeepWatching && watchItems.isNotEmpty()
             if (alternative) {
                 DateLine(
                     now = now,
@@ -526,8 +529,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                         },
                 )
                 AlternativeHome(
-                    dockApps = dockApps,
-                    watchItems = if (appearance.showKeepWatching) watchItems else emptyList(),
+                    watchItems = if (showPosters) watchItems else emptyList(),
                     appsByPackage = appsByPackage,
                     quickActions = buildList {
                         if (inputs.isNotEmpty()) {
@@ -540,22 +542,11 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                         add(QuickAction("Settings", { GearIcon(it) }) { overlay = Overlay.SETTINGS })
                     },
                     backdrop = backdrop,
-                    firstFocus = firstFocus,
-                    dockFocus = dockFocus,
-                    movingKey = movingKey,
-                    showLabels = appearance.showAppNames,
+                    focus = alternativeFocus,
                     focusable = { !appsOpen },
                     visibility = { (1f - motion.progress) * homeFade() },
-                    dockSink = { maxOf(motion.progress, dockLift()) },
-                    onMove = actions::moveInDock,
-                    onMoveDone = { movingKey = null },
-                    onLaunch = { app, coords ->
-                        val r = coords?.windowRect()
-                        noteLaunch(r)
-                        actions.launch(app, r)
-                    },
-                    onMenu = { menu = it to MenuSource.DOCK },
-                    onAllApps = { openApps(0) },
+                    dockHeight = DockLayout.panelHeight(dockApps.size) + DockLayout.captionHeight + DockLayout.bottomMargin,
+                    onDock = { dockFocus.restore() },
                     onOpen = { item -> noteLaunch(null); actions.resume(item) },
                     status = {
                         StatusLine(clockText, now, appearance, state.location, weather)
@@ -641,45 +632,52 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                             },
                     )
                 }
-
-                Dock(
-                    apps = dockApps,
-                    backdrop = backdrop,
-                    firstFocus = firstFocus,
-                    movingKey = movingKey,
-                    onMove = actions::moveInDock,
-                    onMoveDone = { movingKey = null },
-                    onLaunch = { app, coords ->
-                        val r = coords?.windowRect()
-                        noteLaunch(r)
-                        actions.launch(app, r)
-                    },
-                    onMenu = { menu = it to MenuSource.DOCK },
-                    onSettings = { overlay = Overlay.SETTINGS },
-                    onAllApps = { openApps(dockFocus.lastIndex) },
-                    onCollapse = { closeApps() },
-                    expanded = appsOpen,
-                    lift = { dockLift() },
-                    focus = dockFocus,
-                    showLabels = appearance.showAppNames,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = DockLayout.bottomMargin)
-                        // Lifting moves the dock's real position (not just its picture), so focus
-                        // search between it and the grid below works on what is on screen.
-                        .offset {
-                            val l = dockLift()
-                            IntOffset(
-                                (DockLayout.liftX(dockApps.size).toPx() * l).roundToInt(),
-                                (DockLayout.liftY(dockApps.size).toPx() * l).roundToInt(),
-                            )
-                        }
-                        .graphicsLayer {
-                            alpha = 1f - motion.progress
-                            translationY = motion.progress * ScreensaverLayout.DOCK_SINK.dp.toPx()
-                        },
-                )
             }
+
+            Dock(
+                apps = dockApps,
+                backdrop = backdrop,
+                firstFocus = firstFocus,
+                movingKey = movingKey,
+                onMove = actions::moveInDock,
+                onMoveDone = { movingKey = null },
+                onLaunch = { app, coords ->
+                    val r = coords?.windowRect()
+                    noteLaunch(r)
+                    actions.launch(app, r)
+                },
+                onMenu = { menu = it to MenuSource.DOCK },
+                onSettings = { overlay = Overlay.SETTINGS },
+                onAllApps = { openApps(dockFocus.lastIndex) },
+                onCollapse = { closeApps() },
+                expanded = appsOpen,
+                lift = { dockLift() },
+                focus = dockFocus,
+                showLabels = appearance.showAppNames,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = DockLayout.bottomMargin)
+                    .then(
+                        if (alternative && !appsOpen && movingKey == null) {
+                            Modifier.verticalKeys(onUp = {
+                                if (showPosters) alternativeFocus.watching.requestFocus() else alternativeFocus.quickActions.requestFocus()
+                            })
+                        } else Modifier,
+                    )
+                    // Lifting moves the dock's real position (not just its picture), so focus
+                    // search between it and the grid below works on what is on screen.
+                    .offset {
+                        val l = dockLift()
+                        IntOffset(
+                            (DockLayout.liftX(dockApps.size).toPx() * l).roundToInt(),
+                            (DockLayout.liftY(dockApps.size, windowHeight).toPx() * l).roundToInt(),
+                        )
+                    }
+                    .graphicsLayer {
+                        alpha = 1f - motion.progress
+                        translationY = motion.progress * ScreensaverLayout.DOCK_SINK.dp.toPx()
+                    },
+            )
 
             if (showGrid) {
                 // Title in line with the grid's left edge; it fades in with the rows.
@@ -722,12 +720,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                     onMenu = { menu = it to MenuSource.DRAWER },
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            start = DockLayout.gridLeft,
-                            top = (if (alternative) DockLayout.liftedRowTop else DockLayout.gridTop) - SCALE_ROOM,
-                        )
-                        .focusRequester(gridFocus),
-                    onUp = if (alternative) ({ closeApps() }) else null,
+                        .padding(start = DockLayout.gridLeft, top = DockLayout.gridTop - SCALE_ROOM),
                 )
             }
         }
@@ -759,13 +752,13 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     }
 
     menu?.let { (app, source) ->
-        val inDock = app.key in pinned
+        val inDock = app.key in prefs.dock
         val options = buildList {
             if (source == MenuSource.DOCK) add(MenuOption("Move") { movingKey = app.key })
             if (inDock) add(MenuOption("Remove from dock") { actions.removeFromDock(app.key) })
             else {
                 // A full dock swaps the new app in for its last one; say which, so it's no surprise.
-                val displaced = DockOps.displacedBy(pinned, app.key, DockOps.capacity(prefs))?.let { appsByKey[it]?.label }
+                val displaced = DockOps.displacedBy(prefs.dock, app.key)?.let { appsByKey[it]?.label }
                 val title = if (displaced != null) "Add to dock (replaces $displaced)" else "Add to dock"
                 add(MenuOption(title) { actions.addToDock(app.key) })
             }

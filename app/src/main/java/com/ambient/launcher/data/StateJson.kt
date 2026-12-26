@@ -49,7 +49,6 @@ object StateJson {
 
     private fun encodePrefs(p: Preferences) = JSONObject().apply {
         put("dock", JSONArray(p.dock))
-        put("dockExtra", JSONArray(p.dockExtra))
         put("dockSeeded", p.dockSeeded)
         put("knownApps", JSONArray(p.knownApps.toList()))
         put("hidden", JSONArray(p.hidden.toList()))
@@ -87,7 +86,6 @@ object StateJson {
         val wDefaults = WallpaperPrefs()
         return Preferences(
             dock = o.optJSONArray("dock").strings(),
-            dockExtra = o.optJSONArray("dockExtra").strings(),
             dockSeeded = o.optBoolean("dockSeeded", false),
             knownApps = o.optJSONArray("knownApps").strings().toSet(),
             hidden = o.optJSONArray("hidden").strings().toSet(),

@@ -68,7 +68,6 @@ fun AppsGrid(
     onLaunch: (AppEntry, LayoutCoordinates?) -> Unit,
     onMenu: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
-    onUp: (() -> Unit)? = null,
 ) {
     val cols = DockLayout.COLUMNS
     val tileH = DockLayout.tileHeight(cols)
@@ -90,9 +89,7 @@ fun AppsGrid(
     ) {
         apps.chunked(cols).forEachIndexed { r, row ->
             Row(
-                Modifier
-                    .graphicsLayer { rowMotion(r) }
-                    .then(if (r == 0 && onUp != null) Modifier.verticalKeys(onUp = onUp) else Modifier),
+                Modifier.graphicsLayer { rowMotion(r) },
                 horizontalArrangement = Arrangement.spacedBy(gap),
             ) {
                 row.forEachIndexed { c, app ->

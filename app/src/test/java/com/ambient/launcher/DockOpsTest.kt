@@ -1,6 +1,5 @@
 package com.ambient.launcher
 
-import com.ambient.launcher.data.Appearance
 import com.ambient.launcher.data.DockOps
 import com.ambient.launcher.data.InstalledApp
 import com.ambient.launcher.data.Preferences
@@ -127,53 +126,5 @@ class DockOpsTest {
         assertEquals(null, DockOps.displacedBy(full.take(5), "new"))
         assertEquals(full.take(5) + "new", DockOps.add(full.take(5), "new"))
         assertEquals(full, DockOps.add(full, "k3"))
-    }
-
-    private val alternative = Preferences(
-        dock = (1..6).map { "k$it" },
-        dockSeeded = true,
-        appearance = Appearance(alternativeLayout = true),
-    )
-
-    private fun Preferences.pin(key: String) = DockOps.updatePinned(this) { DockOps.add(it, key, DockOps.capacity(this)) }
-
-    @Test
-    fun alternativeDockHoldsMoreWithoutChangingTheOriginalDock() {
-        val pinned = alternative.pin("k7").pin("k8")
-        assertEquals((1..8).map { "k$it" }, DockOps.pinned(pinned))
-        assertEquals(alternative.dock, pinned.dock)
-
-        val original = pinned.copy(appearance = Appearance(alternativeLayout = false))
-        assertEquals(alternative.dock, DockOps.pinned(original))
-        assertEquals("k6", DockOps.displacedBy(DockOps.pinned(original), "new", DockOps.capacity(original)))
-    }
-
-    @Test
-    fun alternativeDockReplacesTheLastAppWhenFull() {
-        val full = (7..12).fold(alternative) { p, i -> p.pin("k$i") }
-        assertEquals("k12", DockOps.displacedBy(DockOps.pinned(full), "new", DockOps.capacity(full)))
-        assertEquals((1..11).map { "k$it" } + "new", DockOps.pinned(full.pin("new")))
-    }
-
-    @Test
-    fun movingAcrossTheOriginalLimitKeepsEveryApp() {
-        val moved = DockOps.updatePinned(alternative.pin("k7")) { DockOps.move(it, "k7", -1) }
-        assertEquals(listOf("k1", "k2", "k3", "k4", "k5", "k7", "k6"), DockOps.pinned(moved))
-        assertEquals("k7", moved.dock.last())
-        assertEquals(listOf("k6"), moved.dockExtra)
-    }
-
-    @Test
-    fun anAppAddedToBothDocksShowsOnce() {
-        val both = alternative.copy(dock = listOf("k1", "k7"), dockExtra = listOf("k7", "k8"))
-        assertEquals(listOf("k1", "k7", "k8"), DockOps.pinned(both))
-    }
-
-    @Test
-    fun hidingAndUninstallingReachTheExtraApps() {
-        val p = alternative.copy(dockExtra = listOf(netflix.key, disney.key))
-        assertEquals(listOf(disney.key), DockOps.hide(p, netflix.key).dockExtra)
-        assertTrue(netflix.key in DockOps.hide(p, netflix.key).hidden)
-        assertEquals(listOf(netflix.key), DockOps.forgetPackage(p, disney.packageName).dockExtra)
     }
 }

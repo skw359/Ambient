@@ -20,8 +20,6 @@ object DockOps {
     /** The dock holds at most this many apps; everything else lives in the All apps screen. */
     const val MAX_DOCK_SIZE = 6
 
-    const val MAX_ALTERNATIVE_DOCK_SIZE = 12
-
     /** System utilities that Ambient already exposes elsewhere (settings) or that are launchers. */
     private val utilityPackages = setOf(
         "com.android.tv.settings",
@@ -68,24 +66,6 @@ object DockOps {
         return prefs.copy(dock = (trimmed + additions).take(MAX_DOCK_SIZE), knownApps = prefs.knownApps + keys)
     }
 
-    fun capacity(prefs: Preferences) =
-        if (prefs.appearance.alternativeLayout) MAX_ALTERNATIVE_DOCK_SIZE else MAX_DOCK_SIZE
-
-    fun pinned(prefs: Preferences): List<String> =
-        if (prefs.appearance.alternativeLayout) (prefs.dock + prefs.dockExtra).distinct() else prefs.dock
-
-    fun updatePinned(prefs: Preferences, transform: (List<String>) -> List<String>): Preferences {
-        val next = transform(pinned(prefs))
-        return if (prefs.appearance.alternativeLayout) {
-            prefs.copy(dock = next.take(MAX_DOCK_SIZE), dockExtra = next.drop(MAX_DOCK_SIZE))
-        } else {
-            prefs.copy(dock = next)
-        }
-    }
-
-    fun hide(prefs: Preferences, key: String): Preferences =
-        prefs.copy(hidden = prefs.hidden + key, dock = prefs.dock - key, dockExtra = prefs.dockExtra - key)
-
     fun move(dock: List<String>, key: String, delta: Int): List<String> {
         val from = dock.indexOf(key)
         if (from < 0) return dock
@@ -95,15 +75,15 @@ object DockOps {
     }
 
     /** Adds [key] to the end of the dock; when the dock is full it takes the last app's place. */
-    fun add(dock: List<String>, key: String, max: Int = MAX_DOCK_SIZE): List<String> = when {
+    fun add(dock: List<String>, key: String): List<String> = when {
         key in dock -> dock
-        dock.size >= max -> dock.take(max - 1) + key
+        dock.size >= MAX_DOCK_SIZE -> dock.take(MAX_DOCK_SIZE - 1) + key
         else -> dock + key
     }
 
     /** The app [add] would push out of the dock, if it is full. */
-    fun displacedBy(dock: List<String>, key: String, max: Int = MAX_DOCK_SIZE): String? =
-        if (key !in dock && dock.size >= max) dock[max - 1] else null
+    fun displacedBy(dock: List<String>, key: String): String? =
+        if (key !in dock && dock.size >= MAX_DOCK_SIZE) dock[MAX_DOCK_SIZE - 1] else null
 
     fun remove(dock: List<String>, key: String): List<String> = dock - key
 
@@ -112,7 +92,6 @@ object DockOps {
         fun String.belongs() = substringBefore('/') == packageName
         return prefs.copy(
             dock = prefs.dock.filterNot { it.belongs() },
-            dockExtra = prefs.dockExtra.filterNot { it.belongs() },
             knownApps = prefs.knownApps.filterNot { it.belongs() }.toSet(),
             hidden = prefs.hidden.filterNot { it.belongs() }.toSet(),
             history = prefs.history.filterNot { it.appKey.belongs() },

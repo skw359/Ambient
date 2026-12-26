@@ -60,7 +60,6 @@ data class LaunchRecord(val appKey: String, val at: Long)
 data class Preferences(
     /** Ordered dock entries, as [com.ambient.launcher.apps.AppEntry.key]. */
     val dock: List<String> = emptyList(),
-    val dockExtra: List<String> = emptyList(),
     /** False until the dock has been populated from installed apps for the first time. */
     val dockSeeded: Boolean = false,
     /** Apps already seen; anything new gets appended to the dock. */

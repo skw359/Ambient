@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -103,8 +102,8 @@ object DockLayout {
 
     /** How far the dock (resting at the bottom, [appCount] apps) moves when fully lifted. */
     fun liftX(appCount: Int) = panelLeft(COLUMNS) - panelLeft(appCount)
-    fun liftY(appCount: Int): Dp {
-        val restingTileTop = CANVAS_H - bottomMargin - captionHeight - panelHeight(appCount) + tileHeight(appCount) * SPACING
+    fun liftY(appCount: Int, windowHeight: Dp = CANVAS_H): Dp {
+        val restingTileTop = windowHeight - bottomMargin - captionHeight - panelHeight(appCount) + tileHeight(appCount) * SPACING
         return liftedRowTop - restingTileTop
     }
 
@@ -204,7 +203,17 @@ fun Dock(
                                 else -> false
                             }
                         }
-                        reorderKey(e, moving, onMove, onMoveDone)
+                        if (e.type != KeyEventType.KeyDown) {
+                            // Swallow the key-up of the confirm press as well.
+                            return@onPreviewKeyEvent e.nativeKeyEvent.keyCode in confirmKeys
+                        }
+                        when (e.nativeKeyEvent.keyCode) {
+                            NativeKeyEvent.KEYCODE_DPAD_LEFT -> { onMove(moving, -1); true }
+                            NativeKeyEvent.KEYCODE_DPAD_RIGHT -> { onMove(moving, 1); true }
+                            NativeKeyEvent.KEYCODE_DPAD_UP, NativeKeyEvent.KEYCODE_DPAD_DOWN -> true
+                            in confirmKeys -> { onMoveDone(); true }
+                            else -> false
+                        }
                     }
                     .onFocusChanged { dockFocused.value = it.hasFocus }
                     .focusRestorer()
@@ -276,7 +285,7 @@ fun Dock(
 
 /** Caption for the focused tile, in the margin below the dock. */
 @Composable
-internal fun DockCaption(label: State<String?>, dockFocused: State<Boolean>, moving: Boolean, show: Boolean, modifier: Modifier) {
+private fun DockCaption(label: State<String?>, dockFocused: State<Boolean>, moving: Boolean, show: Boolean, modifier: Modifier) {
     Box(modifier.height(DockLayout.captionHeight).padding(top = 5.dp), contentAlignment = Alignment.TopCenter) {
         val text = when {
             moving -> "Move with ◀ ▶  ·  press select when done"
@@ -300,18 +309,6 @@ private fun AllAppsHint(dockFocused: State<Boolean>, modifier: Modifier) {
         BasicText("All apps", style = AmbientType.caption)
         Spacer(Modifier.width(3.dp))
         ChevronDownIcon(Modifier.padding(top = 1.dp).size(12.dp), color = AmbientColors.textSecondary)
-    }
-}
-
-internal fun reorderKey(e: KeyEvent, moving: String, onMove: (String, Int) -> Unit, onMoveDone: () -> Unit): Boolean {
-    // Swallow the key-up of the confirm press as well.
-    if (e.type != KeyEventType.KeyDown) return e.nativeKeyEvent.keyCode in confirmKeys
-    return when (e.nativeKeyEvent.keyCode) {
-        NativeKeyEvent.KEYCODE_DPAD_LEFT -> { onMove(moving, -1); true }
-        NativeKeyEvent.KEYCODE_DPAD_RIGHT -> { onMove(moving, 1); true }
-        NativeKeyEvent.KEYCODE_DPAD_UP, NativeKeyEvent.KEYCODE_DPAD_DOWN -> true
-        in confirmKeys -> { onMoveDone(); true }
-        else -> false
     }
 }
 

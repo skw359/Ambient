@@ -64,14 +64,6 @@ fun MoreIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) 
 }
 
 @Composable
-fun AppsIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) {
-    val s = min(size.width, size.height)
-    for (row in -1..1) for (column in -1..1) {
-        drawCircle(color, s * 0.085f, Offset(center.x + column * s * 0.31f, center.y + row * s * 0.31f))
-    }
-}
-
-@Composable
 fun WallpaperIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) {
     val s = min(size.width, size.height)
     val stroke = Stroke(width = s * 0.075f, cap = StrokeCap.Round, join = StrokeJoin.Round)

@@ -38,7 +38,6 @@ class StateJsonTest {
         val state = LauncherState(
             prefs = Preferences(
                 dock = listOf("a/.A", "b/.B"),
-                dockExtra = listOf("d/.D"),
                 dockSeeded = true,
                 knownApps = setOf("a/.A", "b/.B", "c/.C"),
                 hidden = setOf("c/.C"),
