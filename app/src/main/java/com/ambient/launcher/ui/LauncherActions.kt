@@ -52,13 +52,15 @@ class LauncherActions(private val activity: Activity, private val graph: AppGrap
         false
     }
 
-    fun moveInDock(key: String, delta: Int) = store.updatePrefs { it.copy(dock = DockOps.move(it.dock, key, delta)) }
-    fun addToDock(key: String) = store.updatePrefs { it.copy(dock = DockOps.add(it.dock, key), hidden = it.hidden - key) }
-    fun removeFromDock(key: String) = store.updatePrefs { it.copy(dock = DockOps.remove(it.dock, key)) }
-    fun hide(key: String) = store.updatePrefs { it.copy(hidden = it.hidden + key, dock = DockOps.remove(it.dock, key)) }
+    fun moveInDock(key: String, delta: Int) = store.updatePrefs { DockOps.updatePinned(it) { dock -> DockOps.move(dock, key, delta) } }
+    fun addToDock(key: String) = store.updatePrefs {
+        DockOps.updatePinned(it) { dock -> DockOps.add(dock, key, DockOps.capacity(it)) }.copy(hidden = it.hidden - key)
+    }
+    fun removeFromDock(key: String) = store.updatePrefs { DockOps.updatePinned(it) { dock -> DockOps.remove(dock, key) } }
+    fun hide(key: String) = store.updatePrefs { DockOps.hide(it, key) }
     fun unhide(key: String) = store.updatePrefs { it.copy(hidden = it.hidden - key) }
 
-    fun resetDock() = store.updatePrefs { it.copy(dockSeeded = false, knownApps = emptySet()) }
+    fun resetDock() = store.updatePrefs { it.copy(dockSeeded = false, dockExtra = emptyList(), knownApps = emptySet()) }
 
     fun clearHistory() = store.updatePrefs { it.copy(history = emptyList()) }
 

@@ -78,8 +78,26 @@ object TimeText {
         DateStyle.SHORT -> DateFormat.getBestDateTimePattern(locale, "EEEMMMd")
     }
 
-    fun date(now: Long, style: DateStyle, locale: Locale = Locale.getDefault()): String =
-        DateTimeFormatter.ofPattern(datePattern(style, locale), locale)
+    fun date(now: Long, style: DateStyle, locale: Locale = Locale.getDefault()): String = format(now, datePattern(style, locale), locale)
+
+    fun dateWithWeekday(now: Long, style: DateStyle, locale: Locale = Locale.getDefault()): String {
+        val pattern = if (style == DateStyle.SYSTEM) DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd") else datePattern(style, locale)
+        return format(now, pattern, locale)
+    }
+
+    fun remaining(ms: Long): String {
+        val minutes = ((ms + 59_999) / 60_000).coerceAtLeast(1)
+        val h = minutes / 60
+        val m = minutes % 60
+        return when {
+            h == 0L -> "$m min left"
+            m == 0L -> "$h hr left"
+            else -> "$h hr $m min left"
+        }
+    }
+
+    private fun format(now: Long, pattern: String, locale: Locale): String =
+        DateTimeFormatter.ofPattern(pattern, locale)
             .format(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()))
 
     fun system24h(context: Context) = DateFormat.is24HourFormat(context)

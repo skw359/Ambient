@@ -91,12 +91,14 @@ fun FocusTile(
     onLongClick: (() -> Unit)? = null,
     lifted: Boolean = false,
     focusScale: Float = 1.1f,
+    focusRise: Dp = 0.dp,
     aspect: Float = 1f,
     cornerFraction: Float = TILE_CORNER_FRACTION,
     focusStyle: FocusStyle = FocusStyle.RING,
     onFocusChange: (Boolean) -> Unit = {},
     onPositioned: ((LayoutCoordinates) -> Unit)? = null,
     label: String? = null,
+    labelOverhang: Dp = 24.dp,
     labelAlpha: () -> Float = { 1f },
     content: @Composable () -> Unit,
 ) {
@@ -105,14 +107,15 @@ fun FocusTile(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val liftPx = with(density) { 7.dp.toPx() }
+    val risePx = with(density) { focusRise.toPx() }
     val shadowPaint = remember { if (focusStyle == FocusStyle.SHADOW) ShadowPaint() else null }
     // The name is measured once here and only drawn (faded with focus) below the tile, so it takes
     // no layout space and focus changes never re-measure it.
     val measurer = rememberTextMeasurer()
     val labelStyle = AmbientType.tileLabel.copy(color = AmbientColors.textPrimary)
-    val labelLayout = remember(label, labelStyle, density, size, aspect) {
+    val labelLayout = remember(label, labelStyle, density, size, aspect, labelOverhang) {
         label?.let {
-            val maxW = with(density) { (size * aspect + 24.dp).roundToPx() }
+            val maxW = with(density) { (size * aspect + labelOverhang).roundToPx() }
             measurer.measure(it, labelStyle, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = maxW))
         }
     }
@@ -123,7 +126,7 @@ fun FocusTile(
                 val s = 1f + (focusScale - 1f) * focus.value + 0.08f * lift
                 scaleX = s
                 scaleY = s
-                translationY = -lift * liftPx
+                translationY = -lift * liftPx - focus.value * risePx
             }
             .drawWithContent {
                 val ring = if (focusStyle == FocusStyle.RING) focus.value else focus.value * lift

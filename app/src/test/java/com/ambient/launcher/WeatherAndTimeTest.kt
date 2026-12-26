@@ -1,6 +1,7 @@
 package com.ambient.launcher
 
 import com.ambient.launcher.data.ClockFormat
+import com.ambient.launcher.data.DateStyle
 import com.ambient.launcher.data.TemperatureUnit
 import com.ambient.launcher.data.resolve
 import com.ambient.launcher.ui.home.TimeText
@@ -65,5 +66,21 @@ class WeatherAndTimeTest {
         } finally {
             TimeZone.setDefault(tz)
         }
+    }
+
+    @Test
+    fun remainingTimeRoundsUpToWholeMinutes() {
+        assertEquals("18 min left", TimeText.remaining(18 * 60_000L))
+        assertEquals("1 min left", TimeText.remaining(5_000L))
+        assertEquals("1 min left", TimeText.remaining(0L))
+        assertEquals("2 hr left", TimeText.remaining(120 * 60_000L))
+        assertEquals("1 hr 15 min left", TimeText.remaining(74 * 60_000L + 1))
+    }
+
+    @Test
+    fun statusDateKeepsTheChosenWeekdayStyle() {
+        val now = LocalDateTime.of(2026, 12, 25, 12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals("Friday 25 December", TimeText.dateWithWeekday(now, DateStyle.WEEKDAY_DAY_MONTH, Locale.US))
+        assertEquals("Friday, December 25", TimeText.dateWithWeekday(now, DateStyle.WEEKDAY_MONTH_DAY, Locale.US))
     }
 }

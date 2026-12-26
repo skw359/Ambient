@@ -229,10 +229,17 @@ private fun Modifier.fadingEdges(scroll: androidx.compose.foundation.ScrollState
 private fun AppearanceSection(state: LauncherState, onStartScreensaver: () -> Unit) {
     val actions = LocalActions.current
     val a = state.prefs.appearance
+    SectionHeader("Layout")
+    ActionRow(
+        "Alternative Home Layout",
+        modifier = Modifier.sectionEntry(),
+        value = onOff(a.alternativeLayout),
+        subtitle = "Status and quick actions on top, Continue Watching in the middle, a compact dock below",
+        onClick = { actions.updateAppearance { it.copy(alternativeLayout = !it.alternativeLayout) } },
+    )
     SectionHeader("Text")
     ActionRow(
         "Font",
-        modifier = Modifier.sectionEntry(),
         value = if (a.font == FontChoice.MONTSERRAT) "Montserrat" else "Default",
         subtitle = "Used for the clock and all text",
         onClick = { actions.updateAppearance { it.copy(font = FontChoice.entries.after(it.font)) } },

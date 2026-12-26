@@ -36,6 +36,10 @@ data class WatchNextItem(
     val progress: Float?,
     val imageUri: String?,
     val intentUri: String?,
+    val posterUri: String? = null,
+    val remainingMs: Long? = null,
+    val episodeTitle: String = "",
+    val description: String = "",
 )
 
 enum class WatchNextAccess {
@@ -136,6 +140,9 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
             TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE,
             TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS,
             TvContract.WatchNextPrograms.COLUMN_BROWSABLE,
+            TvContract.WatchNextPrograms.COLUMN_SHORT_DESCRIPTION,
+            TvContract.WatchNextPrograms.COLUMN_POSTER_ART_ASPECT_RATIO,
+            TvContract.WatchNextPrograms.COLUMN_THUMBNAIL_ASPECT_RATIO,
         )
         val rows = ArrayList<Pair<Long, WatchNextItem>>()
         try {
@@ -160,14 +167,21 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
                     val position = if (c.isNull(6)) 0L else c.getLong(6)
                     val duration = if (c.isNull(7)) 0L else c.getLong(7)
                     val progress = if (duration > 0 && position > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else null
+                    val poster = c.getString(8)?.ifEmpty { null }
+                    val thumbnail = c.getString(9)?.ifEmpty { null }
                     rows += c.getLong(12) to WatchNextItem(
                         id = c.getLong(0),
                         packageName = c.getString(1).orEmpty(),
                         title = title,
                         subtitle = subtitle,
                         progress = progress,
-                        imageUri = c.getString(9)?.ifEmpty { null } ?: c.getString(8)?.ifEmpty { null },
+                        imageUri = thumbnail ?: poster,
                         intentUri = c.getString(10),
+                        posterUri = if (thumbnail != null && isPortrait(c.getInt(16)) && !isPortrait(c.getInt(15))) thumbnail
+                        else poster ?: thumbnail,
+                        remainingMs = if (progress != null) (duration - position).coerceAtLeast(0L) else null,
+                        episodeTitle = episodeTitle.takeIf { it != subtitle }.orEmpty(),
+                        description = c.getString(14)?.trim().orEmpty(),
                     )
                 }
             }
@@ -178,6 +192,10 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
         }
         return rows.sortedByDescending { it.first }.map { it.second }.take(MAX_ITEMS)
     }
+
+    private fun isPortrait(aspectRatio: Int) =
+        aspectRatio == TvContract.PreviewPrograms.ASPECT_RATIO_2_3 ||
+            aspectRatio == ASPECT_RATIO_MOVIE_POSTER
 
     /** Resumes playback through the app-provided intent, falling back to opening the app. */
     fun resume(activityContext: Context, item: WatchNextItem): Boolean {
@@ -195,9 +213,14 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
     }
 
     /** Loads artwork sized for the card thumbnail (content://, android.resource:// or https://). */
-    suspend fun image(item: WatchNextItem, targetWidth: Int): ImageBitmap? {
-        val uri = item.imageUri ?: return null
-        images.get(uri)?.let { return it }
+    suspend fun image(item: WatchNextItem, targetWidth: Int): ImageBitmap? = load(item.imageUri, targetWidth, 0)
+
+    suspend fun poster(item: WatchNextItem, width: Int, height: Int): ImageBitmap? = load(item.posterUri, width, height)
+
+    private suspend fun load(uri: String?, minWidth: Int, minHeight: Int): ImageBitmap? {
+        if (uri == null) return null
+        val key = "$minWidth x $minHeight $uri"
+        images.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
             try {
                 val bytes = when (Uri.parse(uri).scheme?.lowercase()) {
@@ -207,11 +230,11 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 var sample = 1
-                while (bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2
+                while (bounds.outWidth / (sample * 2) >= minWidth && bounds.outHeight / (sample * 2) >= minHeight) sample *= 2
                 val bmp: Bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
                     ?: return@withContext null
                 bmp.prepareToDraw()
-                bmp.asImageBitmap().also { images.put(uri, it) }
+                bmp.asImageBitmap().also { images.put(key, it) }
             } catch (e: Exception) {
                 null
             }
@@ -226,6 +249,7 @@ class WatchNextRepository(private val context: Context, private val scope: Corou
     companion object {
         const val PERMISSION = "android.permission.READ_TV_LISTINGS"
         private const val TAG = "AmbientWatchNext"
-        private const val MAX_ITEMS = 6
+        private const val MAX_ITEMS = 20
+        private const val ASPECT_RATIO_MOVIE_POSTER = 5
     }
 }

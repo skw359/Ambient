@@ -49,6 +49,7 @@ object StateJson {
 
     private fun encodePrefs(p: Preferences) = JSONObject().apply {
         put("dock", JSONArray(p.dock))
+        put("dockExtra", JSONArray(p.dockExtra))
         put("dockSeeded", p.dockSeeded)
         put("knownApps", JSONArray(p.knownApps.toList()))
         put("hidden", JSONArray(p.hidden.toList()))
@@ -68,6 +69,7 @@ object StateJson {
             put("showKeepWatching", p.appearance.showKeepWatching)
             put("showAppNames", p.appearance.showAppNames)
             put("showNowPlaying", p.appearance.showNowPlaying)
+            put("alternativeLayout", p.appearance.alternativeLayout)
             put("glass", p.appearance.glass.name)
             put("font", p.appearance.font.name)
             put("screensaverMinutes", p.appearance.screensaverMinutes)
@@ -85,6 +87,7 @@ object StateJson {
         val wDefaults = WallpaperPrefs()
         return Preferences(
             dock = o.optJSONArray("dock").strings(),
+            dockExtra = o.optJSONArray("dockExtra").strings(),
             dockSeeded = o.optBoolean("dockSeeded", false),
             knownApps = o.optJSONArray("knownApps").strings().toSet(),
             hidden = o.optJSONArray("hidden").strings().toSet(),
@@ -104,6 +107,7 @@ object StateJson {
                 showKeepWatching = a.optBoolean("showKeepWatching", defaults.showKeepWatching),
                 showAppNames = a.optBoolean("showAppNames", defaults.showAppNames),
                 showNowPlaying = a.optBoolean("showNowPlaying", defaults.showNowPlaying),
+                alternativeLayout = a.optBoolean("alternativeLayout", defaults.alternativeLayout),
                 glass = enumOr(a.optString("glass"), defaults.glass),
                 font = enumOr(a.optString("font"), defaults.font),
                 screensaverMinutes = a.optInt("screensaverMinutes", defaults.screensaverMinutes).coerceIn(0, 240),

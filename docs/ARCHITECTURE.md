@@ -17,7 +17,7 @@ app/src/main/java/com/ambient/launcher/
 ├── media/       WatchNextRepository (TvContract.WatchNextPrograms)
 ├── system/      SystemShortcuts (settings intents, HDMI inputs, home role), HomeButtonService
 └── ui/          HomeRoot, LauncherActions, theme/, components/ (Glass, TvClick, Icons),
-                 home/ (DepthClock, WallpaperLayer, Dock, Tiles, TopBar, KeepWatching, Time),
+                 home/ (DepthClock, WallpaperLayer, Dock, Tiles, TopBar, KeepWatching, AlternativeHome, Time),
                  overlay/ (Settings, AllApps, AppMenu, Overlay)
 ```
 
@@ -71,6 +71,13 @@ All dimensions are written against a fixed **960 × 540 dp canvas** measured fro
 screenshots (clock cap height 159 dp at 87 dp from the top, dock 77 dp tall with 56 dp tiles, …).
 `AmbientCanvas` overrides `LocalDensity` so that canvas always maps to the real window, keeping the
 proportions identical at 720p, 1080p and 4K.
+
+`Appearance.alternativeLayout` switches the home screen to `AlternativeHome`: a top row, a details and
+poster row, and a floating dock in a column that adapts to the window's height. The wallpaper, apps
+grid, screensaver, menus and data sources are shared with the original layout. The first six pinned
+apps are `Preferences.dock`, shared by both layouts; the rest are in `dockExtra`, which the original
+layout ignores. Both rows scroll in whole-tile steps from the focus callback instead of Compose's
+scroll-to-focus, which mixes the focused tile's scaled position with its unscaled size.
 
 ## Focus and input
 

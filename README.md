@@ -13,6 +13,7 @@ An Android TV launcher built for performance and stability.
 - **Date and weather.** Weather comes from [Open-Meteo](https://open-meteo.com).
 - **Keep watching.** Shows Watch Next entries that apps publish to Android TV, with progress and resume. See [the limitations](docs/PLATFORM-LIMITATIONS.md#keep-watching).
 - **Now playing.** Shows the current Spotify track and cover art. Select opens Spotify, and holding select plays or pauses. It needs notification access, which you can grant in *Settings → Now playing*.
+- **Alternative home layout.** *Settings → Appearance → Alternative Home Layout* swaps the large clock for a compact status line, quick actions, a Continue Watching poster row with details, and a floating dock that holds up to twelve apps. It is off by default.
 - **Screensaver.** After a set idle time (five minutes by default), the dock fades away and the clock moves to the centre, drifting slightly each minute to protect the screen. While it is enabled, it replaces Google TV's screensaver on the home screen for up to four hours.
 
 Everything is controlled from the remote, and most settings live in the in-app Settings screen.
