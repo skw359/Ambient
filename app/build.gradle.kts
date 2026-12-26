@@ -14,8 +14,8 @@ android {
         // Android TV 8.0+. The target device runs Android 12 (API 31).
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 5
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
