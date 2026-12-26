@@ -6,11 +6,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.exifinterface.media.ExifInterface
 import com.ambient.launcher.core.toHardware
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -97,16 +99,41 @@ class WallpaperLoader(private val context: Context) {
         is WallpaperSource.UserFile -> FileInputStream(s.file)
     }
 
-    private fun bounds(entry: WallpaperEntry): Pair<Int, Int> {
+    private fun bounds(entry: WallpaperEntry): BitmapFactory.Options {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open(entry).use { BitmapFactory.decodeStream(it, null, o) }
-        return o.outWidth to o.outHeight
+        return o
+    }
+
+    private fun orientation(entry: WallpaperEntry, mimeType: String?): Int {
+        if (entry.bundled || mimeType !in EXIF_TYPES) return ExifInterface.ORIENTATION_NORMAL
+        return runCatching {
+            open(entry).use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    }
+
+    private fun uprightMatrix(orientation: Int) = Matrix().apply {
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { setRotate(90f); postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { setRotate(-90f); postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(-90f)
+        }
     }
 
     /** Decodes with the largest power-of-two subsampling that still covers [w] x [h], then crops. */
     private fun decodeCover(entry: WallpaperEntry, w: Int, h: Int): Bitmap? {
-        val (sw, sh) = bounds(entry)
-        if (sw <= 0 || sh <= 0) return null
+        val bounds = bounds(entry)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val orientation = orientation(entry, bounds.outMimeType)
+        val sideways = orientation in ExifInterface.ORIENTATION_TRANSPOSE..ExifInterface.ORIENTATION_ROTATE_270
+        val sw = if (sideways) bounds.outHeight else bounds.outWidth
+        val sh = if (sideways) bounds.outWidth else bounds.outHeight
         var sample = 1
         while (sw / (sample * 2) >= w && sh / (sample * 2) >= h) sample *= 2
         val opts = BitmapFactory.Options().apply {
@@ -115,17 +142,18 @@ class WallpaperLoader(private val context: Context) {
             inMutable = true
         }
         val decoded = open(entry).use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
-        return coverCrop(decoded, w, h)
+        return coverCrop(decoded, w, h, uprightMatrix(orientation))
     }
 
-    private fun coverCrop(src: Bitmap, w: Int, h: Int): Bitmap {
-        if (src.width == w && src.height == h) return src
-        val scale = max(w.toFloat() / src.width, h.toFloat() / src.height)
-        val dx = (w - src.width * scale) / 2f
-        val dy = (h - src.height * scale) / 2f
+    private fun coverCrop(src: Bitmap, w: Int, h: Int, upright: Matrix = Matrix()): Bitmap {
+        if (upright.isIdentity && src.width == w && src.height == h) return src
+        val area = RectF(0f, 0f, src.width.toFloat(), src.height.toFloat()).also { upright.mapRect(it) }
+        val scale = max(w / area.width(), h / area.height())
+        val dx = (w - area.width() * scale) / 2f
+        val dy = (h - area.height() * scale) / 2f
         // Photos stay marked opaque, so the GPU can draw them full-screen without blending.
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, src.hasAlpha())
-        val m = Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) }
+        val m = Matrix(upright).apply { postTranslate(-area.left, -area.top); postScale(scale, scale); postTranslate(dx, dy) }
         Canvas(out).drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         src.recycle()
         return out
@@ -191,7 +219,7 @@ class WallpaperLoader(private val context: Context) {
 
     /** Skylines for imported images are computed once and cached as text (resolution independent). */
     private fun userMask(entry: WallpaperEntry, file: File, w: Int, h: Int): Bitmap? {
-        val cache = File(skylineDir, sha1("${file.path}|${file.lastModified()}|v2") + ".txt")
+        val cache = File(skylineDir, sha1("${file.path}|${file.lastModified()}|v3") + ".txt")
         val skyline: FloatArray? = if (cache.exists()) {
             cache.readText().takeIf { it != NONE }?.split(',')?.mapNotNull { it.toFloatOrNull() }?.toFloatArray()
         } else {
@@ -209,5 +237,6 @@ class WallpaperLoader(private val context: Context) {
     companion object {
         private const val TAG = "AmbientWallpapers"
         private const val NONE = "none"
+        private val EXIF_TYPES = setOf("image/jpeg", "image/png", "image/webp")
     }
 }
