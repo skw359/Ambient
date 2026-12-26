@@ -27,6 +27,13 @@ class StateJsonTest {
     }
 
     @Test
+    fun alternativeLayoutRoundTripsAndDefaultsOff() {
+        val on = LauncherState().updatePrefs { it.copy(appearance = it.appearance.copy(alternativeLayout = true)) }
+        assertEquals(true, StateJson.decode(StateJson.encode(on)).prefs.appearance.alternativeLayout)
+        assertEquals(false, StateJson.decode("{}").prefs.appearance.alternativeLayout)
+    }
+
+    @Test
     fun roundTripsEveryField() {
         val state = LauncherState(
             prefs = Preferences(

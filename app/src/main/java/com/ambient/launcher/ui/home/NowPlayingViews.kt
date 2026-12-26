@@ -60,6 +60,7 @@ fun NowPlayingInline(
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
+    textMaxWidth: Dp = NowPlayingLayout.textMaxWidth,
 ) {
     var focused by remember { mutableStateOf(false) }
     val focus by animateFloatAsState(if (focused) 1f else 0f, tween(AmbientMotion.FOCUS_MS), label = "playingFocus")
@@ -83,7 +84,7 @@ fun NowPlayingInline(
             coverSize = 22.dp,
             coverCorner = 4.dp,
             gap = 8.dp,
-            textMaxWidth = NowPlayingLayout.textMaxWidth,
+            textMaxWidth = textMaxWidth,
             showPaused = !item.playing,
         )
         BasicText(

@@ -30,6 +30,20 @@ data class MenuOption(val title: String, val action: () -> Unit)
 /** Contextual menu for an app (long-press select or Menu on a tile). */
 @Composable
 fun AppMenu(app: AppEntry, options: List<MenuOption>, backdrop: Backdrop, onDismiss: () -> Unit) {
+    OptionMenu(app.label, options, backdrop, onDismiss) {
+        Box(Modifier.size(40.dp)) { AppArtwork(app) }
+        Spacer(Modifier.width(12.dp))
+    }
+}
+
+@Composable
+fun OptionMenu(
+    title: String,
+    options: List<MenuOption>,
+    backdrop: Backdrop,
+    onDismiss: () -> Unit,
+    leading: @Composable () -> Unit = {},
+) {
     FullScreenOverlay(onDismiss = onDismiss, scrim = Color(0x66000000)) {
         val first = remember { FocusRequester() }
         InitialFocus(first)
@@ -41,9 +55,8 @@ fun AppMenu(app: AppEntry, options: List<MenuOption>, backdrop: Backdrop, onDism
                     .padding(10.dp),
             ) {
                 Row(Modifier.padding(start = 8.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp)) { AppArtwork(app) }
-                    Spacer(Modifier.width(12.dp))
-                    BasicText(app.label, style = AmbientType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    leading()
+                    BasicText(title, style = AmbientType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 options.forEachIndexed { i, option ->
                     ActionRow(

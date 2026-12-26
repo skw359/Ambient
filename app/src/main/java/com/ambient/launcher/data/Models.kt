@@ -46,6 +46,7 @@ data class Appearance(
     val screensaverBackground: ScreensaverBackground = ScreensaverBackground.WALLPAPER,
     /** Show what Spotify is playing (needs notification access). */
     val showNowPlaying: Boolean = true,
+    val alternativeLayout: Boolean = false,
 ) {
     companion object {
         val SCREENSAVER_CHOICES = listOf(0, 1, 2, 5, 10, 15, 30)

@@ -78,6 +78,22 @@ import com.ambient.launcher.ui.home.NowPlayingInline
 import com.ambient.launcher.ui.home.Separator
 import com.ambient.launcher.ui.home.NowPlayingLine
 import com.ambient.launcher.media.NowPlayingRepository
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import com.ambient.launcher.ui.home.AlternativeFocus
+import com.ambient.launcher.ui.home.verticalKeys
+import com.ambient.launcher.system.SystemShortcut
+import com.ambient.launcher.system.SystemShortcuts
+import com.ambient.launcher.ui.components.GearIcon
+import com.ambient.launcher.ui.components.InputIcon
+import com.ambient.launcher.ui.components.MoonIcon
+import com.ambient.launcher.ui.components.WallpaperIcon
+import com.ambient.launcher.ui.home.AlternativeHome
+import com.ambient.launcher.ui.home.QuickAction
+import com.ambient.launcher.ui.overlay.OptionMenu
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.ambient.launcher.ui.home.TimeText
 import com.ambient.launcher.ui.home.WallpaperLayer
 import com.ambient.launcher.ui.home.rememberMinuteClock
@@ -100,7 +116,7 @@ private const val LOWER_MS = 320
 /** How much larger the dock and date start when coming back from an app (they scale down to 1). */
 private const val RETURN_SCALE = 0.1f
 
-private enum class Overlay { NONE, SETTINGS }
+private enum class Overlay { NONE, SETTINGS, INPUTS }
 private enum class MenuSource { DOCK, DRAWER }
 
 @Composable
@@ -164,6 +180,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     val allApps = apps.orEmpty()
     val appsByKey = remember(allApps) { allApps.associateBy { it.key } }
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
+    val alternative = appearance.alternativeLayout
     val dockApps = remember(prefs.dock, prefs.hidden, appsByKey) {
         prefs.dock.take(DockOps.MAX_DOCK_SIZE).mapNotNull { appsByKey[it] }.filter { it.key !in prefs.hidden }
     }
@@ -178,6 +195,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     var movingKey by remember { mutableStateOf<String?>(null) }
     val firstFocus = remember { FocusRequester() }
     val dockFocus = remember { DockFocus() }
+    val alternativeFocus = remember { AlternativeFocus() }
 
     // ---- Apps grid -----------------------------------------------------------------------------
     // Down on the dock lifts it to the top of the screen, where it becomes the first row of a grid
@@ -325,6 +343,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
         }
     }
     val view = LocalView.current
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val keepAwake = canIdle && !awakeCapReached
     DisposableEffect(view, keepAwake) {
         view.keepScreenOn = keepAwake
@@ -383,11 +402,14 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
     // put focus back on the dock.
     val homeHasFocus = remember { BooleanArray(1) }
     // The same applies to the Now playing card, which goes away when Spotify stops.
-    LaunchedEffect(menu == null, nowPlaying == null) {
-        if (menu != null) return@LaunchedEffect
+    LaunchedEffect(menu == null, overlay == Overlay.NONE, nowPlaying == null, watchItems, alternative) {
+        if (menu != null || overlay != Overlay.NONE) return@LaunchedEffect
         awaitFrame()
         awaitFrame()
         if (!homeHasFocus[0]) dockFocus.restore()
+    }
+    val inputs by produceState(emptyList<SystemShortcut>(), alternative) {
+        if (alternative) value = withContext(Dispatchers.IO) { SystemShortcuts.inputs(context) }
     }
 
     Box(
@@ -457,7 +479,7 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
             modifier = Modifier
                 .offset(ClockLayout.BOX_LEFT.dp, ClockLayout.BOX_TOP.dp)
                 .size(ClockLayout.BOX_WIDTH.dp, ClockLayout.BOX_HEIGHT.dp)
-                .graphicsLayer { alpha = homeFade() },
+                .graphicsLayer { alpha = if (alternative) motion.progress else homeFade() },
         )
 
         Box(
@@ -472,74 +494,6 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                 else TransformOrigin(launchCenter[0] / size.width, launchCenter[1] / size.height)
             },
         ) {
-            // Keep Watching sits above the dock; a wrapped (taller) dock pushes it up, and if it
-            // would run into the clock it is left out.
-            val dockTop = 540.dp - 1.dp - DockLayout.captionHeight - DockLayout.panelHeight(dockApps.size)
-            // Anchored by its bottom edge (cards end at 417 dp with a one-row dock); the row with its
-            // heading is about 100 dp tall and must stay below the clock (which ends at 246 dp).
-            val watchBottom = minOf(417.dp, dockTop - 16.dp)
-            // One centred line: the date and weather, or the date and the song while Spotify has
-            // something. In the screensaver the song moves under the clock, so here it fades out, the
-            // weather comes back and the line shifts by half the song's width to stay centred.
-            var songWidth by remember { mutableIntStateOf(0) }
-            val showWatching = appearance.showKeepWatching && watchItems.isNotEmpty() && watchBottom - 100.dp >= 256.dp
-            Row(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = NowPlayingLayout.top)
-                    .height(NowPlayingLayout.height)
-                    .graphicsLayer {
-                        val p = motion.progress
-                        val song = if (nowPlaying != null) songWidth else 0
-                        alpha = motion.textAlpha * homeFade()
-                        translationX = p * (motion.driftX.dp.toPx() + song / 2f)
-                        translationY = p * (ScreensaverLayout.CENTER_SHIFT + motion.driftY).dp.toPx()
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DateLine(now = now, appearance = appearance, location = state.location, weather = weather, weatherVisible = nowPlaying == null || idle, modifier = Modifier)
-                if (nowPlaying != null) {
-                    Row(
-                        Modifier
-                            .onSizeChanged { songWidth = it.width }
-                            .graphicsLayer { alpha = 1f - motion.progress },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Separator()
-                        // Down goes back to the dock tile focus came from (or on to Keep Watching).
-                        NowPlayingInline(
-                            item = nowPlaying,
-                            app = appsByPackage[NowPlayingRepository.SPOTIFY],
-                            onOpen = { noteLaunch(null); actions.openNowPlaying() },
-                            onPlayPause = { graph.nowPlaying.playPause() },
-                            modifier = Modifier
-                                .onPreviewKeyEvent { e ->
-                                    val down = e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                                    if (!down || showWatching || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                    dockFocus.restore()
-                                    true
-                                },
-                        )
-                    }
-                }
-            }
-
-            if (showWatching) {
-                KeepWatchingRow(
-                    items = watchItems,
-                    appsByPackage = appsByPackage,
-                    backdrop = backdrop,
-                    onOpen = { item -> noteLaunch(null); actions.resume(item) },
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 42.dp, bottom = 540.dp - watchBottom)
-                        .graphicsLayer {
-                            alpha = (1f - motion.progress) * homeFade()
-                            translationY = motion.progress * ScreensaverLayout.DOCK_SINK.dp.toPx()
-                        },
-                )
-            }
-
             // In the screensaver, a line under the centred clock while music is playing.
             if (nowPlaying?.playing == true) {
                 NowPlayingLine(
@@ -554,6 +508,130 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                             translationY = motion.driftY.dp.toPx()
                         },
                 )
+            }
+
+            val showPosters = appearance.showKeepWatching && watchItems.isNotEmpty()
+            if (alternative) {
+                DateLine(
+                    now = now,
+                    appearance = appearance,
+                    location = state.location,
+                    weather = weather,
+                    weatherVisible = true,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = NowPlayingLayout.top)
+                        .height(NowPlayingLayout.height)
+                        .graphicsLayer {
+                            alpha = motion.progress * motion.textAlpha
+                            translationX = motion.driftX.dp.toPx()
+                            translationY = motion.progress * (ScreensaverLayout.CENTER_SHIFT + motion.driftY).dp.toPx()
+                        },
+                )
+                AlternativeHome(
+                    watchItems = if (showPosters) watchItems else emptyList(),
+                    appsByPackage = appsByPackage,
+                    quickActions = buildList {
+                        if (inputs.isNotEmpty()) {
+                            add(QuickAction("Inputs", { InputIcon(it) }) {
+                                inputs.singleOrNull()?.let { actions.startIntent(it.intent) } ?: run { overlay = Overlay.INPUTS }
+                            })
+                        }
+                        add(QuickAction("Next wallpaper", { WallpaperIcon(it) }) { graph.wallpapers.next() })
+                        add(QuickAction("Screensaver", { MoonIcon(it) }) { idle = true })
+                        add(QuickAction("Settings", { GearIcon(it) }) { overlay = Overlay.SETTINGS })
+                    },
+                    backdrop = backdrop,
+                    focus = alternativeFocus,
+                    focusable = { !appsOpen },
+                    visibility = { (1f - motion.progress) * homeFade() },
+                    dockHeight = DockLayout.panelHeight(dockApps.size) + DockLayout.captionHeight + DockLayout.bottomMargin,
+                    onDock = { dockFocus.restore() },
+                    onOpen = { item -> noteLaunch(null); actions.resume(item) },
+                    status = {
+                        StatusLine(clockText, now, appearance, state.location, weather)
+                    },
+                    nowPlaying = nowPlaying?.let { playing ->
+                        {
+                            NowPlayingInline(
+                                item = playing,
+                                app = appsByPackage[NowPlayingRepository.SPOTIFY],
+                                onOpen = { noteLaunch(null); actions.openNowPlaying() },
+                                onPlayPause = { graph.nowPlaying.playPause() },
+                                textMaxWidth = 200.dp,
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                // Keep Watching sits above the dock; a wrapped (taller) dock pushes it up, and if it
+                // would run into the clock it is left out.
+                val dockTop = 540.dp - 1.dp - DockLayout.captionHeight - DockLayout.panelHeight(dockApps.size)
+                // Anchored by its bottom edge (cards end at 417 dp with a one-row dock); the row with its
+                // heading is about 100 dp tall and must stay below the clock (which ends at 246 dp).
+                val watchBottom = minOf(417.dp, dockTop - 16.dp)
+                // One centred line: the date and weather, or the date and the song while Spotify has
+                // something. In the screensaver the song moves under the clock, so here it fades out, the
+                // weather comes back and the line shifts by half the song's width to stay centred.
+                var songWidth by remember { mutableIntStateOf(0) }
+                val showWatching = appearance.showKeepWatching && watchItems.isNotEmpty() && watchBottom - 100.dp >= 256.dp
+                Row(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = NowPlayingLayout.top)
+                        .height(NowPlayingLayout.height)
+                        .graphicsLayer {
+                            val p = motion.progress
+                            val song = if (nowPlaying != null) songWidth else 0
+                            alpha = motion.textAlpha * homeFade()
+                            translationX = p * (motion.driftX.dp.toPx() + song / 2f)
+                            translationY = p * (ScreensaverLayout.CENTER_SHIFT + motion.driftY).dp.toPx()
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DateLine(now = now, appearance = appearance, location = state.location, weather = weather, weatherVisible = nowPlaying == null || idle, modifier = Modifier)
+                    if (nowPlaying != null) {
+                        Row(
+                            Modifier
+                                .onSizeChanged { songWidth = it.width }
+                                .graphicsLayer { alpha = 1f - motion.progress },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Separator()
+                            // Down goes back to the dock tile focus came from (or on to Keep Watching).
+                            NowPlayingInline(
+                                item = nowPlaying,
+                                app = appsByPackage[NowPlayingRepository.SPOTIFY],
+                                onOpen = { noteLaunch(null); actions.openNowPlaying() },
+                                onPlayPause = { graph.nowPlaying.playPause() },
+                                modifier = Modifier
+                                    .onPreviewKeyEvent { e ->
+                                        val down = e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                                        if (!down || showWatching || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                        dockFocus.restore()
+                                        true
+                                    },
+                            )
+                        }
+                    }
+                }
+
+                if (showWatching) {
+                    KeepWatchingRow(
+                        items = watchItems,
+                        appsByPackage = appsByPackage,
+                        backdrop = backdrop,
+                        onOpen = { item -> noteLaunch(null); actions.resume(item) },
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 42.dp, bottom = 540.dp - watchBottom)
+                            .graphicsLayer {
+                                alpha = (1f - motion.progress) * homeFade()
+                                translationY = motion.progress * ScreensaverLayout.DOCK_SINK.dp.toPx()
+                            },
+                    )
+                }
             }
 
             Dock(
@@ -579,13 +657,20 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = DockLayout.bottomMargin)
+                    .then(
+                        if (alternative && !appsOpen && movingKey == null) {
+                            Modifier.verticalKeys(onUp = {
+                                if (showPosters) alternativeFocus.watching.requestFocus() else alternativeFocus.quickActions.requestFocus()
+                            })
+                        } else Modifier,
+                    )
                     // Lifting moves the dock's real position (not just its picture), so focus
                     // search between it and the grid below works on what is on screen.
                     .offset {
                         val l = dockLift()
                         IntOffset(
                             (DockLayout.liftX(dockApps.size).toPx() * l).roundToInt(),
-                            (DockLayout.liftY(dockApps.size).toPx() * l).roundToInt(),
+                            (DockLayout.liftY(dockApps.size, windowHeight).toPx() * l).roundToInt(),
                         )
                     }
                     .graphicsLayer {
@@ -657,6 +742,12 @@ private fun Home(state: LauncherState, backdrop: Backdrop) {
             },
             onDismiss = { overlay = Overlay.NONE },
         )
+        Overlay.INPUTS -> OptionMenu(
+            title = "Inputs",
+            options = inputs.map { MenuOption(it.title) { actions.startIntent(it.intent) } },
+            backdrop = backdrop,
+            onDismiss = { overlay = Overlay.NONE },
+        )
         Overlay.NONE -> Unit
     }
 
@@ -695,4 +786,24 @@ private fun DateLine(
         modifier = modifier,
         weatherVisible = weatherVisible,
     )
+}
+
+@Composable
+private fun StatusLine(
+    clock: State<String>,
+    now: State<Long>,
+    appearance: Appearance,
+    location: WeatherLocation?,
+    weather: WeatherSnapshot?,
+) {
+    val showWeather = appearance.showWeather && weather != null && location != null
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BasicText(clock.value, style = AmbientType.dateEmphasis)
+        Separator()
+        DateWeatherLine(
+            date = TimeText.dateWithWeekday(now.value, appearance.dateStyle),
+            weather = if (showWeather) weather else null,
+            temperature = if (showWeather) weather?.temperature(appearance.temperatureUnit.resolve()) else null,
+        )
+    }
 }

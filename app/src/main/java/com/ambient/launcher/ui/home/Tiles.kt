@@ -97,6 +97,7 @@ fun FocusTile(
     onFocusChange: (Boolean) -> Unit = {},
     onPositioned: ((LayoutCoordinates) -> Unit)? = null,
     label: String? = null,
+    labelOverhang: Dp = 24.dp,
     labelAlpha: () -> Float = { 1f },
     content: @Composable () -> Unit,
 ) {
@@ -110,9 +111,9 @@ fun FocusTile(
     // no layout space and focus changes never re-measure it.
     val measurer = rememberTextMeasurer()
     val labelStyle = AmbientType.tileLabel.copy(color = AmbientColors.textPrimary)
-    val labelLayout = remember(label, labelStyle, density, size, aspect) {
+    val labelLayout = remember(label, labelStyle, density, size, aspect, labelOverhang) {
         label?.let {
-            val maxW = with(density) { (size * aspect + 24.dp).roundToPx() }
+            val maxW = with(density) { (size * aspect + labelOverhang).roundToPx() }
             measurer.measure(it, labelStyle, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = maxW))
         }
     }

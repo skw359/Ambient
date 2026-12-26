@@ -63,6 +63,42 @@ fun MoreIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) 
     for (i in -1..1) drawCircle(color, r, Offset(center.x + i * gap, center.y))
 }
 
+@Composable
+fun WallpaperIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) {
+    val s = min(size.width, size.height)
+    val stroke = Stroke(width = s * 0.075f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawRoundRect(color, Offset(s * 0.08f, s * 0.16f), Size(s * 0.84f, s * 0.68f), CornerRadius(s * 0.13f), style = stroke)
+    drawCircle(color, s * 0.07f, Offset(s * 0.33f, s * 0.38f), style = stroke)
+    val hills = Path().apply {
+        moveTo(s * 0.12f, s * 0.76f)
+        lineTo(s * 0.36f, s * 0.56f)
+        lineTo(s * 0.48f, s * 0.66f)
+        lineTo(s * 0.66f, s * 0.46f)
+        lineTo(s * 0.88f, s * 0.68f)
+    }
+    drawPath(hills, color, style = stroke)
+}
+
+@Composable
+fun MoonIcon(modifier: Modifier, color: Color = Color.White) = WeatherIcon(WeatherKind.CLEAR, isDay = false, modifier, color)
+
+@Composable
+fun InputIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) {
+    val s = min(size.width, size.height)
+    val stroke = Stroke(width = s * 0.075f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val plug = Path().apply {
+        moveTo(s * 0.2f, s * 0.12f)
+        lineTo(s * 0.8f, s * 0.12f)
+        lineTo(s * 0.8f, s * 0.46f)
+        lineTo(s * 0.66f, s * 0.64f)
+        lineTo(s * 0.34f, s * 0.64f)
+        lineTo(s * 0.2f, s * 0.46f)
+        close()
+    }
+    drawPath(plug, color, style = stroke)
+    drawLine(color, Offset(s * 0.5f, s * 0.64f), Offset(s * 0.5f, s * 0.9f), stroke.width, StrokeCap.Round)
+}
+
 /** Two rounded bars. */
 @Composable
 fun PauseIcon(modifier: Modifier, color: Color = Color.White) = Canvas(modifier) {

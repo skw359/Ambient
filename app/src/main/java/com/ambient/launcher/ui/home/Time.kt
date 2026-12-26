@@ -82,5 +82,19 @@ object TimeText {
         DateTimeFormatter.ofPattern(datePattern(style, locale), locale)
             .format(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()))
 
+    fun dateWithWeekday(now: Long, style: DateStyle, locale: Locale = Locale.getDefault()): String =
+        date(now, if (style == DateStyle.SYSTEM) DateStyle.SHORT else style, locale)
+
+    fun remaining(ms: Long): String {
+        val minutes = ((ms + 59_999) / 60_000).coerceAtLeast(1)
+        val h = minutes / 60
+        val m = minutes % 60
+        return when {
+            h == 0L -> "$m min left"
+            m == 0L -> "$h hr left"
+            else -> "$h hr $m min left"
+        }
+    }
+
     fun system24h(context: Context) = DateFormat.is24HourFormat(context)
 }

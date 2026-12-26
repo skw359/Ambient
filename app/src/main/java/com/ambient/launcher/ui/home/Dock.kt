@@ -102,8 +102,8 @@ object DockLayout {
 
     /** How far the dock (resting at the bottom, [appCount] apps) moves when fully lifted. */
     fun liftX(appCount: Int) = panelLeft(COLUMNS) - panelLeft(appCount)
-    fun liftY(appCount: Int): Dp {
-        val restingTileTop = CANVAS_H - bottomMargin - captionHeight - panelHeight(appCount) + tileHeight(appCount) * SPACING
+    fun liftY(appCount: Int, windowHeight: Dp = CANVAS_H): Dp {
+        val restingTileTop = windowHeight - bottomMargin - captionHeight - panelHeight(appCount) + tileHeight(appCount) * SPACING
         return liftedRowTop - restingTileTop
     }
 

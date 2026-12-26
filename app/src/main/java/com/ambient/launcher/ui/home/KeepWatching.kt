@@ -34,11 +34,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ambient.launcher.apps.AppEntry
 import com.ambient.launcher.media.WatchNextItem
@@ -136,27 +138,29 @@ private fun Thumbnail(item: WatchNextItem, app: AppEntry?) {
     val repo = LocalGraph.current.watchNext
     val targetPx = with(LocalDensity.current) { (CardLayout.thumbW * 2).roundToPx() }
     val image: ImageBitmap? by produceState<ImageBitmap?>(null, item.imageUri) { value = repo.image(item, targetPx) }
-    val shape = RoundedCornerShape(7.dp)
+    WatchArtwork(image, app, RoundedCornerShape(7.dp), 26.dp, Modifier.size(CardLayout.thumbW, CardLayout.thumbH))
+}
+
+@Composable
+internal fun WatchArtwork(image: ImageBitmap?, app: AppEntry?, shape: Shape, iconSize: Dp, modifier: Modifier = Modifier) {
     Box(
-        Modifier
-            .size(CardLayout.thumbW, CardLayout.thumbH)
+        modifier
             .clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF4A4A6A), Color(0xFF6E7FA6)))),
         contentAlignment = Alignment.Center,
     ) {
-        val img = image
-        if (img != null) {
-            Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().fillMaxHeight())
+        if (image != null) {
+            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().fillMaxHeight())
         } else if (app != null) {
-            Box(Modifier.size(26.dp)) { AppArtwork(app) }
+            Box(Modifier.size(iconSize)) { AppArtwork(app) }
         }
     }
 }
 
 @Composable
-private fun ProgressBar(progress: Float) {
+internal fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(2.5.dp)
             .background(Color(0x40FFFFFF), RoundedCornerShape(50)),

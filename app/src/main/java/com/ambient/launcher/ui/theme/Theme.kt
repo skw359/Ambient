@@ -120,6 +120,7 @@ class TypeSet(family: FontFamily, private val scale: Float) {
     val screenTitle = TextStyle(
         fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = size(22f), color = AmbientColors.textPrimary,
     )
+    val heroTitle = screenTitle.copy(fontSize = size(30f), lineHeight = size(35f))
     val rowTitle = TextStyle(
         fontFamily = family, fontWeight = FontWeight.Medium, fontSize = size(13f), color = AmbientColors.textPrimary,
     )
@@ -160,6 +161,7 @@ object AmbientType {
     val pill get() = current.pill
     val caption get() = current.caption
     val screenTitle get() = current.screenTitle
+    val heroTitle get() = current.heroTitle
     val rowTitle get() = current.rowTitle
     val rowValue get() = current.rowValue
     val body get() = current.body
