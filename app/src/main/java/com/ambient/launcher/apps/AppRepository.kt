@@ -17,10 +17,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -65,6 +67,9 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
     private var refreshJob: Job? = null
     private var lastRefresh = 0L
 
+    @Volatile
+    private var cacheOutdated = false
+
     /** Labels by app version and locale: reading one opens that app's resources, which is slow. */
     private val labels = ConcurrentHashMap<String, String>()
 
@@ -73,7 +78,12 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
             val pkg = intent.data?.schemeSpecificPart ?: return
             val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
             when (intent.action) {
-                Intent.ACTION_PACKAGE_FULLY_REMOVED -> _removedPackages.tryEmit(pkg)
+                Intent.ACTION_PACKAGE_FULLY_REMOVED -> {
+                    refreshJob?.cancel()
+                    cacheOutdated = true
+                    _apps.update { list -> list?.filterNot { it.packageName == pkg } }
+                    _removedPackages.tryEmit(pkg)
+                }
                 // During an update the package briefly disappears; wait for the ADDED/REPLACED.
                 Intent.ACTION_PACKAGE_REMOVED -> if (replacing) return
             }
@@ -119,10 +129,15 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
                 Log.w(TAG, "App query failed", e)
                 return@launch
             }
+            ensureActive()
             lastRefresh = System.currentTimeMillis()
             if (list != _apps.value) {
+                cacheOutdated = true
                 _apps.value = list
+            }
+            if (cacheOutdated) {
                 writeCache(list)
+                cacheOutdated = false
             }
         }
     }

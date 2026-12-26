@@ -37,9 +37,9 @@ object DockOps {
      * First-run dock: TV apps the user installed come first, then preinstalled TV apps, each
      * group alphabetical. Utilities are left in the all-apps drawer.
      */
-    fun seed(installed: List<InstalledApp>, max: Int = MAX_DOCK_SIZE): List<String> =
+    fun seed(installed: List<InstalledApp>, hidden: Set<String> = emptySet(), max: Int = MAX_DOCK_SIZE): List<String> =
         installed.asSequence()
-            .filter { it.leanback && !isUtility(it.packageName) }
+            .filter { it.leanback && !isUtility(it.packageName) && it.key !in hidden }
             .sortedWith(compareBy<InstalledApp>({ it.system }, { it.label.lowercase() }))
             .map { it.key }
             .take(max)
@@ -54,7 +54,7 @@ object DockOps {
         if (installed.isEmpty()) return prefs
         val keys = installed.map { it.key }.toSet()
         if (!prefs.dockSeeded) {
-            return prefs.copy(dock = seed(installed), dockSeeded = true, knownApps = keys)
+            return prefs.copy(dock = seed(installed, prefs.hidden), dockSeeded = true, knownApps = keys)
         }
         val trimmed = prefs.dock.take(MAX_DOCK_SIZE)
         val fresh = installed.filter { it.key !in prefs.knownApps }
