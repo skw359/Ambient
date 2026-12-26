@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.datastore)
     implementation(libs.coroutines.android)
     implementation(libs.profileinstaller)
+    implementation(libs.exifinterface)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

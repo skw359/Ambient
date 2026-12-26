@@ -42,40 +42,42 @@ class WeatherRepository(
     val weather: StateFlow<WeatherSnapshot?> = _weather
 
     init {
-        scope.launch(Dispatchers.IO) {
-            readCache()?.takeIf { System.currentTimeMillis() - it.fetchedAt < MAX_AGE_MS }?.let {
-                if (_weather.value == null) _weather.value = it
-            }
-        }
-        // Location changes trigger an immediate refresh.
         scope.launch {
-            store.state.filterNotNull().map { it.location }.distinctUntilChanged().collect { loc ->
-                if (loc == null) {
-                    _weather.value = null
-                } else {
-                    val cached = _weather.value
-                    if (cached == null || !cached.matches(loc)) {
+            val cached = withContext(Dispatchers.IO) { readCache() }
+                ?.takeIf { System.currentTimeMillis() - it.fetchedAt < MAX_AGE_MS }
+            if (_weather.value == null) _weather.value = cached
+            store.state.filterNotNull()
+                .map { Config(it.prefs.appearance.showWeather, it.location, it.locationDefaultAttempted) }
+                .distinctUntilChanged()
+                .collect { config ->
+                    val current = _weather.value
+                    if (!config.enabled || config.location == null || current?.matches(config.location) != true) {
                         _weather.value = null
-                        refresh(force = true)
+                        refresh()
                     }
                 }
-            }
         }
     }
+
+    private data class Config(val enabled: Boolean, val location: WeatherLocation?, val locationDefaultAttempted: Boolean)
 
     private fun WeatherSnapshot.matches(l: WeatherLocation) =
         kotlin.math.abs(latitude - l.latitude) < 0.01 && kotlin.math.abs(longitude - l.longitude) < 0.01
 
-    suspend fun refresh(force: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun refresh() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val state = store.state.value ?: return@withLock
+            if (!state.prefs.appearance.showWeather) {
+                _weather.value = null
+                return@withLock
+            }
             if (state.location == null && !state.locationDefaultAttempted) {
                 resolveTimeZoneDefault()
                 return@withLock // the location change re-triggers refresh
             }
             val loc = state.location ?: return@withLock
             val current = _weather.value
-            if (!force && current != null && current.matches(loc) &&
+            if (current != null && current.matches(loc) &&
                 System.currentTimeMillis() - current.fetchedAt < STALE_MS
             ) return@withLock
             try {
